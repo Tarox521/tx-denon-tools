@@ -20,6 +20,7 @@ LISTEN_HOST = os.environ.get("LISTEN_HOST", "0.0.0.0")
 LISTEN_PORT = int(os.environ.get("LISTEN_PORT", "80"))
 RECV_BASE = f"https://{RECV_HOST}:{RECV_PORT}"
 PRESET_PATH = Path(os.environ.get("PRESET_PATH", "/var/lib/tx-denon-tools/presets.json"))
+SETTINGS_PATH = Path(os.environ.get("SETTINGS_PATH", "/var/lib/tx-denon-tools/settings.json"))
 BANDS = ("63", "125", "250", "500", "1k", "2k", "4k", "8k", "16k")
 BAND_TAGS = {
     "63": "Eq63Hz",
@@ -44,6 +45,41 @@ SPEAKER_NAMES = {
 SPEAKER_ORDER = ("7", "8", "0", "1", "2", "4", "5")
 PAGE_PATH = Path(__file__).with_name("web") / "index.html"
 _preset_lock = threading.Lock()
+_settings_lock = threading.Lock()
+
+def _clean_host(value) -> str | None:
+    host = str(value or "").strip()
+    if not host or len(host) > 253 or any(char.isspace() for char in host):
+        return None
+    if any(char in host for char in "/\\?#:"):
+        return None
+    return host
+
+def _apply_host(host: str) -> None:
+    global RECV_HOST, RECV_BASE
+    RECV_HOST = host
+    RECV_BASE = f"https://{RECV_HOST}:{RECV_PORT}"
+
+def _load_settings() -> None:
+    if not SETTINGS_PATH.is_file():
+        return
+    try:
+        data = json.loads(SETTINGS_PATH.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError):
+        return
+    if not isinstance(data, dict):
+        return
+    host = _clean_host(data.get("host"))
+    if host:
+        _apply_host(host)
+
+def _save_settings(host: str) -> None:
+    SETTINGS_PATH.parent.mkdir(parents=True, exist_ok=True)
+    temporary = SETTINGS_PATH.with_suffix(".json.tmp")
+    temporary.write_text(json.dumps({"host": host}, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    temporary.replace(SETTINGS_PATH)
+
+_load_settings()
 
 # Mapping: unsere dB-Werte (-20..+6) direkt auf Denon-Rohwert (-200..+60)
 def db_to_val(db: float) -> int:
@@ -333,12 +369,27 @@ def delete_preset(kind, name):
         _write_presets(presets)
     return jsonify({"ok": True})
 
+@app.route("/settings", methods=["GET"])
+def get_settings():
+    return jsonify({"host": RECV_HOST})
+
+@app.route("/settings", methods=["POST"])
+def post_settings():
+    data = request.get_json(silent=True) or {}
+    host = _clean_host(data.get("host"))
+    if host is None:
+        return jsonify({"error": "invalid host"}), 400
+    with _settings_lock:
+        _save_settings(host)
+        _apply_host(host)
+    return jsonify({"ok": True, "host": RECV_HOST})
+
 @app.route("/health", methods=["GET"])
 def health():
     return jsonify({"ok": True, "receiver": f"{RECV_HOST}:{RECV_PORT}"})
 
 if __name__ == "__main__":
     if not RECV_HOST:
-        raise SystemExit("DENON_HOST is empty. Set the receiver address in /etc/denon-eq.env.")
+        raise SystemExit("DENON_HOST is empty. Set the receiver address in /etc/denon-eq.env or on the settings page.")
     print(f"Bridge läuft auf http://{LISTEN_HOST}:{LISTEN_PORT} — Receiver https://{RECV_HOST}:{RECV_PORT}")
     app.run(host=LISTEN_HOST, port=LISTEN_PORT)

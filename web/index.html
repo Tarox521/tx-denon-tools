@@ -30,7 +30,13 @@ html,body{height:100%;margin:0;background:radial-gradient(1200px 500px at 50% -1
 .mute{width:64px;height:42px;border-radius:10px;border:1px solid var(--line);background:#222;color:var(--text);font-weight:650;cursor:pointer}
 .mute.on{background:#8d2b24;border-color:#e07a72;color:#fff}
 .modes{display:flex;justify-content:flex-end;gap:8px}
-.mode{min-width:120px;height:48px;border-radius:12px;border:1px solid var(--line);background:var(--panel);color:var(--muted);font-size:16px;font-weight:650;cursor:pointer}
+.mode{min-width:108px;height:48px;border-radius:12px;border:1px solid var(--line);background:var(--panel);color:var(--muted);font-size:16px;font-weight:650;cursor:pointer}
+.settings{margin-top:14px;min-height:470px;padding:18px;border-radius:12px;background:rgba(0,0,0,.22);border:1px solid var(--line)}
+.settings label{display:block;margin-bottom:8px;color:var(--muted);font-size:13px}
+.settings-row{display:flex;gap:8px;align-items:center}
+.settings-row input{flex:1;height:42px;padding:0 12px;border-radius:8px;border:1px solid var(--line);background:#0d0d0f;color:var(--text);font-size:16px}
+.settings-row button{height:42px;padding:0 16px;border-radius:8px;border:1px solid rgba(232,160,74,.45);background:rgba(232,160,74,.12);color:var(--accent-2);cursor:pointer}
+.settings-note{min-height:18px;margin-top:10px;font-size:13px;color:var(--muted)}
 .mode.active{color:#1a1208;background:linear-gradient(180deg,var(--accent-2),var(--accent));border-color:transparent}
 .presets{margin-top:14px;padding:12px;border-radius:12px;background:rgba(0,0,0,.22);border:1px solid var(--line);min-height:148px}
 .preset-row{display:flex;gap:8px;align-items:center;margin-bottom:8px}
@@ -59,6 +65,7 @@ html,body{height:100%;margin:0;background:radial-gradient(1200px 500px at 50% -1
 .scale-tick{width:10px;height:1px;background:#b7b1a6}
 .status{min-height:22px;margin-top:8px;text-align:center;color:var(--muted);font-size:13px}
 .status.err{color:#f0b2ac}
+.hidden{display:none !important}
 @media(max-width:760px){
   .top{grid-template-columns:1fr}
   .modes{justify-content:stretch}
@@ -77,6 +84,7 @@ html,body{height:100%;margin:0;background:radial-gradient(1200px 500px at 50% -1
     <div class="modes">
       <button id="modeEq" class="mode active" type="button">EQ</button>
       <button id="modeLevels" class="mode" type="button">Pegel</button>
+      <button id="modeSettings" class="mode" type="button">Settings</button>
     </div>
   </header>
   <section class="presets">
@@ -93,6 +101,14 @@ html,body{height:100%;margin:0;background:radial-gradient(1200px 500px at 50% -1
     <div id="quick" class="quick"></div>
   </section>
   <div id="deck" class="deck"></div>
+  <section id="settings" class="settings hidden">
+    <label for="receiverHost">IP des Receivers</label>
+    <div class="settings-row">
+      <input id="receiverHost" type="text" autocomplete="off" spellcheck="false">
+      <button id="btnSaveHost" type="button">Speichern</button>
+    </div>
+    <div id="settingsNote" class="settings-note"></div>
+  </section>
   <div id="status" class="status">Bereit.</div>
 </div>
 <script>
@@ -103,6 +119,7 @@ const EQ_BANDS = [
 ];
 const memoryPresets = {eq:{}, levels:{}};
 let previewVolume = {volume:40, mute:false};
+let previewHost = "192.0.2.10";
 if(location.protocol === "file:"){
   window.fetch = async (url, opts={}) => {
     const target = String(url);
@@ -114,6 +131,10 @@ if(location.protocol === "file:"){
       {id:"7",name:"SBL",db:6},{id:"8",name:"SL",db:-2.5},{id:"0",name:"FL",db:-2.5},
       {id:"1",name:"C",db:-4},{id:"2",name:"FR",db:-2.5},{id:"4",name:"SR",db:-2.5},{id:"5",name:"SBR",db:6}
     ], min:-12, max:12, step:0.5});
+    if(target.startsWith("/settings")){
+      if(method === "POST" && body && body.host) previewHost = String(body.host).trim();
+      return respond({host:previewHost});
+    }
     if(target.startsWith("/volume")){
       if(method === "POST" && body) Object.assign(previewVolume, body);
       return respond(previewVolume);
@@ -337,12 +358,37 @@ document.getElementById("mute").addEventListener("click", () => {
 });
 document.getElementById("modeEq").addEventListener("click", () => switchPage("eq"));
 document.getElementById("modeLevels").addEventListener("click", () => switchPage("levels"));
+document.getElementById("modeSettings").addEventListener("click", () => switchPage("settings"));
+function showSettings(show){
+  document.querySelector(".presets").classList.toggle("hidden", show);
+  document.getElementById("deck").classList.toggle("hidden", show);
+  document.getElementById("settings").classList.toggle("hidden", !show);
+}
+async function loadSettings(){
+  const response = await fetch("/settings");
+  if(!response.ok) throw new Error("HTTP " + response.status);
+  const data = await response.json();
+  document.getElementById("receiverHost").value = data.host || "";
+  document.getElementById("settingsNote").textContent = "";
+}
 async function switchPage(next){
   if(next === page) return;
   page = next;
   document.getElementById("modeEq").classList.toggle("active", page === "eq");
   document.getElementById("modeLevels").classList.toggle("active", page === "levels");
+  document.getElementById("modeSettings").classList.toggle("active", page === "settings");
   setPresetMessage("");
+  if(page === "settings"){
+    showSettings(true);
+    try{
+      await loadSettings();
+      setStatus("Settings.");
+    }catch(error){
+      setStatus("Settings nicht geladen.", true);
+    }
+    return;
+  }
+  showSettings(false);
   try{
     await loadPresets();
     await loadPage();
@@ -350,6 +396,26 @@ async function switchPage(next){
     setStatus("Seite nicht geladen.", true);
   }
 }
+document.getElementById("btnSaveHost").addEventListener("click", async () => {
+  const host = document.getElementById("receiverHost").value.trim();
+  if(!host){
+    document.getElementById("settingsNote").textContent = "Bitte eine IP eintragen.";
+    return;
+  }
+  const response = await fetch("/settings", {
+    method:"POST",
+    headers:{"Content-Type":"application/json"},
+    body:JSON.stringify({host})
+  });
+  if(!response.ok){
+    document.getElementById("settingsNote").textContent = "IP nicht gespeichert.";
+    return;
+  }
+  const data = await response.json();
+  document.getElementById("receiverHost").value = data.host || host;
+  document.getElementById("settingsNote").textContent = "Gespeichert.";
+  setStatus("Receiver-IP gespeichert.");
+});
 document.getElementById("btnSavePreset").addEventListener("click", async () => {
   const name = document.getElementById("presetName").value.trim();
   if(!name){ setPresetMessage("Bitte einen Namen eingeben."); return; }
