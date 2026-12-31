@@ -969,4 +969,4 @@ if __name__ == "__main__":
     if not RECV_HOST:
         raise SystemExit("DENON_HOST is empty. Set the receiver address in /etc/denon-eq.env or on the settings page.")
     print(f"Bridge läuft auf http://{LISTEN_HOST}:{LISTEN_PORT} — Receiver https://{RECV_HOST}:{RECV_PORT}")
-    app.run(host=LISTEN_HOST, port=LISTEN_PORT)
+    app.run(host=LISTEN_HOST, port=LISTEN_PORT, threaded=True)

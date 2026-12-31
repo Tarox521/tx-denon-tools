@@ -298,6 +298,7 @@ const I18N = {
     decoderLive: "Decoder live.",
     decoderUnreadable: "Decoderdaten nicht lesbar.",
     decoderLoadFail: "Decoder nicht geladen.",
+    receiverUnreachable: "Receiver nicht erreichbar. Die Seite bleibt bedienbar.",
     settings: "Settings.",
     settingsLoadFail: "Settings nicht geladen.",
     pageLoadFail: "Seite nicht geladen.",
@@ -398,6 +399,7 @@ const I18N = {
     decoderLive: "Decoder live.",
     decoderUnreadable: "Decoder data unreadable.",
     decoderLoadFail: "Decoder failed to load.",
+    receiverUnreachable: "Receiver unreachable. The page stays usable.",
     settings: "Settings.",
     settingsLoadFail: "Settings failed to load.",
     pageLoadFail: "Page failed to load.",
@@ -535,9 +537,42 @@ let decoderTimer = null;
 let decoderBusy = false;
 let pageToken = 0;
 const LEVEL_PAIRS = {"0":"2","2":"0","7":"5","5":"7","8":"4","4":"8"};
+const LEVEL_CHANNELS = [
+  {key:"7", label:"SBL"},{key:"8", label:"SL"},{key:"0", label:"FL"},
+  {key:"1", label:"C"},{key:"2", label:"FR"},{key:"4", label:"SR"},{key:"5", label:"SBR"}
+];
+const DECODER_SPEAKERS = [
+  ["FHL","height"],["FHR","height"],["TFL","height"],["TFR","height"],["TML","height"],["TMR","height"],
+  ["FL","front"],["C","front"],["FR","front"],["SL","surround"],["SR","surround"],
+  ["SBL","back"],["SBR","back"],["SW","sub"]
+].map(([id, row]) => ({id, label:id, row, configured:false, active:false}));
 const MASTER_RANGE = {min:0, max:98};
+let decoderOffline = false;
 
 function kind(){ return page === "levels" ? "levels" : "eq"; }
+function showLocalDeck(next){
+  if(next === "levels"){
+    range = {min:-12, max:12};
+    items = LEVEL_CHANNELS.map(channel => ({...channel}));
+  }else{
+    range = {min:-20, max:6};
+    items = EQ_BANDS.map(band => ({...band}));
+  }
+  currentValues = Object.fromEntries(items.map(item => [item.key, 0]));
+  buildDeck();
+  syncDeckTools();
+  lastSent = JSON.stringify(currentValues);
+}
+function decoderShell(){
+  return {pending:true, speakers:DECODER_SPEAKERS.map(speaker => ({...speaker})), input:{}, video:{}, setup:{}, zone2:{}, audyssey:{}, receiver:{}};
+}
+function noteDecoderOffline(){
+  decoderOffline = true;
+  if(page === "decoder" && lastDecoderData && lastDecoderData.pending){
+    document.getElementById("decoderSub").textContent = t("receiverUnreachable");
+  }
+  setStatus(t("receiverUnreachable"), true);
+}
 function setStatus(text, isError){
   statusEl.textContent = text;
   statusEl.classList.toggle("err", !!isError);
@@ -795,10 +830,14 @@ function sendAll(){
 }
 async function loadPage(){
   if(page === "decoder" || page === "settings") return;
-  setStatus(page === "levels" ? t("readLevels") : t("readEq"));
-  const response = await fetch(page === "levels" ? "/levels" : "/eq");
+  const token = pageToken;
+  const requested = page;
+  setStatus(requested === "levels" ? t("readLevels") : t("readEq"));
+  const response = await fetch(requested === "levels" ? "/levels" : "/eq");
+  if(token !== pageToken || page !== requested) return;
   if(!response.ok) throw new Error("HTTP " + response.status);
   const data = await response.json();
+  if(token !== pageToken || page !== requested) return;
   if(page === "levels"){
     range = {min:data.min ?? -12, max:data.max ?? 12};
     items = (data.channels || []).map(channel => ({key:String(channel.id), label:channel.name}));
@@ -957,11 +996,17 @@ function renderDecoder(data){
     });
     room.append(row);
   });
-  document.getElementById("decoderTitle").textContent = data.soundMode || data.signal || t("noSignal");
-  const bits = [data.source, data.layout, data.sampleRate].filter(Boolean);
-  document.getElementById("decoderSub").textContent = bits.join(" · ") || t("noSignalInfo");
-  const sourceLabel = data.activitySource === "receiver" ? t("activityReceiver") : t("activityDerived");
-  document.getElementById("decoderLive").textContent = sourceLabel + " · " + new Date().toLocaleTimeString(uiLanguage === "en" ? "en-GB" : "de-DE");
+  if(data.pending){
+    document.getElementById("decoderTitle").textContent = "–";
+    document.getElementById("decoderSub").textContent = decoderOffline ? t("receiverUnreachable") : t("waitingReceiver");
+    document.getElementById("decoderLive").textContent = t("noLiveData");
+  }else{
+    document.getElementById("decoderTitle").textContent = data.soundMode || data.signal || t("noSignal");
+    const bits = [data.source, data.layout, data.sampleRate].filter(Boolean);
+    document.getElementById("decoderSub").textContent = bits.join(" · ") || t("noSignalInfo");
+    const sourceLabel = data.activitySource === "receiver" ? t("activityReceiver") : t("activityDerived");
+    document.getElementById("decoderLive").textContent = sourceLabel + " · " + new Date().toLocaleTimeString(uiLanguage === "en" ? "en-GB" : "de-DE");
+  }
   const cards = document.getElementById("decoderCards");
   cards.innerHTML = "";
   cards.append(
@@ -1041,6 +1086,7 @@ async function loadDecoder(){
     const response = await fetch("/decoder");
     if(!response.ok) throw new Error("HTTP " + response.status);
     const data = await response.json();
+    decoderOffline = false;
     if(page === "decoder") renderDecoder(data);
   }finally{
     decoderBusy = false;
@@ -1050,7 +1096,7 @@ function startDecoderPoll(){
   stopDecoderPoll();
   decoderTimer = setInterval(() => {
     if(page !== "decoder" || decoderBusy) return;
-    loadDecoder().catch(() => setStatus(t("decoderUnreadable"), true));
+    loadDecoder().catch(() => { if(page === "decoder") noteDecoderOffline(); });
   }, 4000);
 }
 function stopDecoderPoll(){
@@ -1064,10 +1110,12 @@ async function loadSettings(){
   if(!response.ok) throw new Error("HTTP " + response.status);
   const data = await response.json();
   document.getElementById("receiverHost").value = data.host || "";
+  const previousMaster = masterAsFader;
   masterAsFader = !!data.masterAsFader;
   document.getElementById("masterAsFader").checked = masterAsFader;
   applyLanguage(data.language || "de");
   document.getElementById("settingsNote").textContent = "";
+  if(previousMaster !== masterAsFader && page !== "settings" && page !== "decoder") buildDeck();
 }
 async function switchPage(next){
   if(next === page) return;
@@ -1081,36 +1129,33 @@ async function switchPage(next){
   stopDecoderPoll();
   if(page === "settings"){
     showChrome("settings");
-    try{
-      await loadSettings();
-      if(token !== pageToken) return;
-      setStatus(t("settings"));
-    }catch(error){
-      if(token === pageToken) setStatus(t("settingsLoadFail"), true);
-    }
+    setStatus(t("settings"));
+    loadSettings().then(() => {
+      if(token === pageToken && page === "settings") setStatus(t("settings"));
+    }).catch(() => {
+      if(token === pageToken && page === "settings") setStatus(t("settingsLoadFail"), true);
+    });
     return;
   }
   if(page === "decoder"){
     showChrome("decoder");
-    try{
-      setStatus(t("readDecoder"));
-      await loadDecoder();
-      if(token !== pageToken || page !== "decoder") return;
-      startDecoderPoll();
-      setStatus(t("decoderLive"));
-    }catch(error){
-      if(token === pageToken) setStatus(t("decoderLoadFail"), true);
-    }
+    if(!lastDecoderData || lastDecoderData.pending) renderDecoder(decoderShell());
+    setStatus(t("readDecoder"));
+    startDecoderPoll();
+    loadDecoder().then(() => {
+      if(token === pageToken && page === "decoder") setStatus(t("decoderLive"));
+    }).catch(() => {
+      if(token === pageToken && page === "decoder") noteDecoderOffline();
+    });
     return;
   }
   showChrome(page);
-  try{
-    await loadPresets();
-    if(token !== pageToken) return;
-    await loadPage();
-  }catch(error){
-    if(token === pageToken) setStatus(t("pageLoadFail"), true);
-  }
+  showLocalDeck(page);
+  setStatus(page === "levels" ? t("readLevels") : t("readEq"));
+  loadPresets().catch(() => { if(token === pageToken) setPresetMessage(t("presetsLoadFail")); });
+  loadPage().catch(() => {
+    if(token === pageToken) setStatus(t("receiverUnreachable"), true);
+  });
 }
 document.getElementById("btnLock").addEventListener("click", () => setLevelsLocked(!levelsLocked));
 document.getElementById("btnSaveHost").addEventListener("click", async () => {
@@ -1194,13 +1239,14 @@ document.getElementById("btnDeletePreset").addEventListener("click", async () =>
   setPresetMessage(t("presetDeleted", {name}));
 });
 
-(async () => {
-  try{ await loadSettings(); }catch(error){}
-  applyLanguage(uiLanguage);
-  loadVolume().catch(() => setStatus(t("volumeUnreadable"), true));
-  loadPresets().catch(() => setPresetMessage(t("presetsLoadFail")));
-  loadPage().catch(() => setStatus(t("pageUnreadable"), true));
-})();
+showLocalDeck("eq");
+applyLanguage(uiLanguage);
+loadSettings().catch(() => {});
+loadVolume().catch(() => {
+  if(!statusEl.classList.contains("err")) setStatus(t("volumeUnreadable"), true);
+});
+loadPresets().catch(() => setPresetMessage(t("presetsLoadFail")));
+loadPage().catch(() => setStatus(t("receiverUnreachable"), true));
 </script>
 </body>
 </html>
