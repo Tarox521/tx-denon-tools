@@ -2,3 +2,5 @@
 *.service text eol=lf
 *.py text eol=lf
 *.env.example text eol=lf
+Dockerfile text eol=lf
+.dockerignore text eol=lf

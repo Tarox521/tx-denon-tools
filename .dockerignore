@@ -1,0 +1,15 @@
+.git
+.gitignore
+.gitattributes
+.dockerignore
+Dockerfile
+README.md
+preview.html
+venv/
+__pycache__/
+*.pyc
+.env
+*.env
+docs/
+ct/
+deploy/

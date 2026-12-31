@@ -84,3 +84,37 @@ The service runs as the system user `denon` and is allowed to bind port 80. UI: 
 ```bash
 journalctl -u denon-eq -f
 ```
+
+## Docker
+
+Build the image from a checkout of this repo:
+
+```bash
+docker build -t tx-denon-tools .
+```
+
+Create a volume for presets and settings, then start the container. Replace the receiver address with the Denon IP on your LAN:
+
+```bash
+docker volume create tx-denon-tools-data
+docker run -d --name tx-denon-tools --restart unless-stopped \
+  -e DENON_HOST=192.0.2.10 \
+  -p 8080:8080 \
+  -v tx-denon-tools-data:/var/lib/tx-denon-tools \
+  tx-denon-tools
+```
+
+The process inside the container listens on port 8080. UI: `http://<host>:8080/`. Health check: `http://<host>:8080/health`. To publish the UI on host port 80, use `-p 80:8080`.
+
+Optional environment variables:
+
+| Variable | Default | Meaning |
+| --- | --- | --- |
+| `DENON_HOST` | empty, must be set | Receiver address |
+| `DENON_PORT` | `10443` | Receiver HTTPS port |
+| `LISTEN_HOST` | `0.0.0.0` | Bind address inside the container |
+| `LISTEN_PORT` | `8080` | Bind port inside the container |
+
+Presets are stored in `/var/lib/tx-denon-tools/presets.json` and settings in `/var/lib/tx-denon-tools/settings.json`. Mount a volume on `/var/lib/tx-denon-tools` so those files survive container replacement.
+
+The container must reach the receiver on the LAN: HTTPS port 10443 and telnet port 23. Use the receiver IP. The UI has no login, so keep it on the local network.
