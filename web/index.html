@@ -31,7 +31,40 @@ html,body{height:100%;margin:0;background:radial-gradient(1200px 500px at 50% -1
 .mute{width:64px;height:42px;border-radius:10px;border:1px solid var(--line);background:#222;color:var(--text);font-weight:650;cursor:pointer}
 .mute.on{background:#8d2b24;border-color:#e07a72;color:#fff}
 .modes{display:flex;justify-content:flex-end;gap:8px}
-.mode{min-width:108px;height:48px;border-radius:12px;border:1px solid var(--line);background:var(--panel);color:var(--muted);font-size:16px;font-weight:650;cursor:pointer}
+.mode{min-width:96px;height:48px;border-radius:12px;border:1px solid var(--line);background:var(--panel);color:var(--muted);font-size:16px;font-weight:650;cursor:pointer}
+.decoder{margin-top:14px;min-height:470px;padding:16px;border-radius:12px;background:rgba(0,0,0,.22);border:1px solid var(--line)}
+.decoder-head{display:flex;justify-content:space-between;gap:12px;align-items:flex-end;margin-bottom:14px}
+.decoder-kicker{font-size:11px;letter-spacing:.12em;text-transform:uppercase;color:var(--muted)}
+.decoder-title{font-size:26px;color:var(--accent-2);margin-top:4px}
+.decoder-sub{color:var(--muted);font-size:13px;margin-top:4px}
+.decoder-live{font-size:12px;color:var(--muted);text-align:right}
+.decoder-grid{display:grid;grid-template-columns:minmax(280px,360px) 1fr;gap:14px}
+.room{position:relative;min-height:340px;border-radius:16px;background:radial-gradient(circle at 50% 42%,rgba(232,160,74,.08),transparent 42%),linear-gradient(180deg,#17171a,#0d0d0f);border:1px solid var(--line);padding:18px 12px 14px}
+.room-label{position:absolute;left:12px;top:10px;font-size:11px;letter-spacing:.1em;text-transform:uppercase;color:var(--muted)}
+.spk-row{display:flex;justify-content:center;gap:10px;margin:10px 0}
+.spk-row.front{margin-top:28px}
+.spk-row.surround{justify-content:space-between;padding:0 18px}
+.spk-row.back{padding:0 48px}
+.spk{width:64px;height:64px;border-radius:16px;border:1px solid var(--line);background:#1a1a1d;color:var(--text);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;box-shadow:inset 0 0 0 1px rgba(255,255,255,.03)}
+.spk b{font-size:14px;letter-spacing:.04em}
+.spk span{font-size:10px;color:var(--muted)}
+.spk.active{background:linear-gradient(180deg,rgba(232,160,74,.28),rgba(232,160,74,.1));border-color:rgba(232,160,74,.7);box-shadow:0 0 18px rgba(232,160,74,.18)}
+.spk.active span{color:var(--accent-2)}
+.spk.idle{opacity:.42;filter:grayscale(.7)}
+.spk.missing{opacity:.22;border-style:dashed;filter:grayscale(1)}
+.legend{display:flex;gap:12px;flex-wrap:wrap;justify-content:center;margin-top:12px;font-size:11px;color:var(--muted)}
+.legend i{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:5px;background:var(--accent)}
+.legend .idle i{background:#666}
+.legend .missing i{background:#333;border:1px dashed #777}
+.info-cards{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.info-card{padding:12px;border-radius:12px;background:var(--panel);border:1px solid var(--line)}
+.info-card h3{margin:0 0 8px;font-size:12px;letter-spacing:.1em;text-transform:uppercase;color:var(--muted);font-weight:650}
+.info-row{display:flex;justify-content:space-between;gap:10px;padding:4px 0;border-bottom:1px solid rgba(255,255,255,.04);font-size:13px}
+.info-row:last-child{border-bottom:0}
+.info-row span{color:var(--muted)}
+.info-row b{font-weight:650;text-align:right;color:var(--text)}
+.debug-card{grid-column:1 / -1}
+.debug-card pre{margin:0;white-space:pre-wrap;word-break:break-word;color:#cfc8bc;font-size:12px;line-height:1.45}
 .settings{margin-top:14px;min-height:470px;padding:18px;border-radius:12px;background:rgba(0,0,0,.22);border:1px solid var(--line)}
 .settings label{display:block;margin-bottom:8px;color:var(--muted);font-size:13px}
 .settings-row{display:flex;gap:8px;align-items:center}
@@ -85,7 +118,10 @@ html,body{height:100%;margin:0;background:radial-gradient(1200px 500px at 50% -1
   .wrap{margin:8px auto;padding:12px 6px 10px}
   .top{grid-template-columns:1fr}
   .modes{justify-content:stretch}
-  .mode{flex:1;min-width:0}
+  .mode{flex:1;min-width:0;font-size:13px;padding:0 4px}
+  .decoder-grid,.info-cards{grid-template-columns:1fr}
+  .decoder-head{flex-direction:column;align-items:flex-start}
+  .spk{width:54px;height:54px}
   .deck{min-height:0;gap:2px;padding:8px 0 0}
   .band.master-band{margin-right:4px}
   .band .label{height:28px;font-size:10px}
@@ -109,6 +145,7 @@ html,body{height:100%;margin:0;background:radial-gradient(1200px 500px at 50% -1
     <div class="modes">
       <button id="modeEq" class="mode active" type="button">EQ</button>
       <button id="modeLevels" class="mode" type="button" data-i18n="levels">Pegel</button>
+      <button id="modeDecoder" class="mode" type="button">Decoder</button>
       <button id="modeSettings" class="mode" type="button">Settings</button>
     </div>
   </header>
@@ -129,6 +166,29 @@ html,body{height:100%;margin:0;background:radial-gradient(1200px 500px at 50% -1
     <button id="btnLock" class="lock" type="button" aria-pressed="false">L/R lock</button>
   </div>
   <div id="deck" class="deck"></div>
+  <section id="decoder" class="decoder hidden">
+    <div class="decoder-head">
+      <div>
+        <div class="decoder-kicker" data-i18n="liveDecoder">Live Decoder</div>
+        <div id="decoderTitle" class="decoder-title">–</div>
+        <div id="decoderSub" class="decoder-sub" data-i18n="waitingReceiver">Warte auf Receiverdaten…</div>
+      </div>
+      <div id="decoderLive" class="decoder-live" data-i18n="noLiveData">Noch keine Live-Daten</div>
+    </div>
+    <div class="decoder-grid">
+      <div>
+        <div class="room" id="speakerRoom">
+          <div class="room-label" data-i18n="speakers">Lautsprecher</div>
+        </div>
+        <div class="legend">
+          <span><i></i><span data-i18n="active">aktiv</span></span>
+          <span class="idle"><i></i><span data-i18n="noOutput">kein Output</span></span>
+          <span class="missing"><i></i><span data-i18n="notInSetup">nicht im Setup</span></span>
+        </div>
+      </div>
+      <div class="info-cards" id="decoderCards"></div>
+    </div>
+  </section>
   <section id="settings" class="settings hidden">
     <label for="uiLanguage" data-i18n="language">Sprache</label>
     <select id="uiLanguage" class="settings-select">
@@ -164,6 +224,13 @@ const I18N = {
     choosePreset: "Preset wählen",
     load: "Laden",
     delete: "Löschen",
+    liveDecoder: "Live Decoder",
+    waitingReceiver: "Warte auf Receiverdaten…",
+    noLiveData: "Noch keine Live-Daten",
+    speakers: "Lautsprecher",
+    active: "aktiv",
+    noOutput: "kein Output",
+    notInSetup: "nicht im Setup",
     language: "Sprache",
     receiverIp: "IP des Receivers",
     masterAsFader: "Master volume als Fader darstellen",
@@ -178,6 +245,59 @@ const I18N = {
     choosePresetFirst: "Bitte ein Preset wählen.",
     presetLoaded: "Preset „{name}“ geladen.",
     muteSendFail: "Mute nicht gesendet.",
+    missing: "fehlt",
+    idle: "still",
+    inSetup: "im Setup",
+    outputActive: "Output aktiv",
+    size: "Größe",
+    noSignal: "Kein Signal",
+    noSignalInfo: "Keine Signalinfo",
+    activityReceiver: "Active Speaker vom Receiver",
+    activityDerived: "Aktivität aus Soundmodus und Setup",
+    input: "Eingang",
+    source: "Quelle",
+    signal: "Signal",
+    format: "Format",
+    surround: "Surround",
+    sampleRate: "Sample Rate",
+    signalCode: "Signalcode",
+    digitalIn: "Digital In",
+    dialogNorm: "Dialog Norm",
+    flag: "Flag",
+    playback: "Wiedergabe",
+    soundMode: "Soundmodus",
+    power: "Power",
+    mainZone: "Main Zone",
+    layout: "Layout",
+    objectAudio: "Objekt-Audio",
+    video: "Video",
+    output: "Ausgang",
+    hdrIn: "HDR In",
+    hdrOut: "HDR Out",
+    color: "Farbe",
+    bitDepth: "Bittiefe",
+    monitorHdr: "Monitor HDR",
+    setup: "Setup",
+    on: "An",
+    off: "Aus",
+    zonesDevice: "Zonen / Gerät",
+    zone2Source: "Zone 2 Quelle",
+    zone2Level: "Zone 2 Pegel",
+    model: "Modell",
+    firmware: "Firmware",
+    debug: "Debug",
+    none: "keine",
+    debugActive: "Aktiv",
+    debugIdle: "Konfiguriert, ohne Output",
+    debugMissing: "Nicht im Setup",
+    inputStatus: "Input-Status",
+    inputLayout: "Input-Layout",
+    crossover: "Crossover",
+    volumeMax: "Volume Max",
+    readDecoder: "Lese Decoder…",
+    decoderLive: "Decoder live.",
+    decoderUnreadable: "Decoderdaten nicht lesbar.",
+    decoderLoadFail: "Decoder nicht geladen.",
     settings: "Settings.",
     settingsLoadFail: "Settings nicht geladen.",
     pageLoadFail: "Seite nicht geladen.",
@@ -204,6 +324,13 @@ const I18N = {
     choosePreset: "Choose preset",
     load: "Load",
     delete: "Delete",
+    liveDecoder: "Live Decoder",
+    waitingReceiver: "Waiting for receiver data…",
+    noLiveData: "No live data yet",
+    speakers: "Speakers",
+    active: "active",
+    noOutput: "no output",
+    notInSetup: "not in setup",
     language: "Language",
     receiverIp: "Receiver IP",
     masterAsFader: "Show master volume as fader",
@@ -218,6 +345,59 @@ const I18N = {
     choosePresetFirst: "Please choose a preset.",
     presetLoaded: "Preset “{name}” loaded.",
     muteSendFail: "Mute was not sent.",
+    missing: "missing",
+    idle: "idle",
+    inSetup: "in setup",
+    outputActive: "output active",
+    size: "Size",
+    noSignal: "No signal",
+    noSignalInfo: "No signal info",
+    activityReceiver: "Active speakers from the receiver",
+    activityDerived: "Activity from sound mode and setup",
+    input: "Input",
+    source: "Source",
+    signal: "Signal",
+    format: "Format",
+    surround: "Surround",
+    sampleRate: "Sample rate",
+    signalCode: "Signal code",
+    digitalIn: "Digital in",
+    dialogNorm: "Dialog norm",
+    flag: "Flag",
+    playback: "Playback",
+    soundMode: "Sound mode",
+    power: "Power",
+    mainZone: "Main zone",
+    layout: "Layout",
+    objectAudio: "Object audio",
+    video: "Video",
+    output: "Output",
+    hdrIn: "HDR in",
+    hdrOut: "HDR out",
+    color: "Color",
+    bitDepth: "Bit depth",
+    monitorHdr: "Monitor HDR",
+    setup: "Setup",
+    on: "On",
+    off: "Off",
+    zonesDevice: "Zones / device",
+    zone2Source: "Zone 2 source",
+    zone2Level: "Zone 2 level",
+    model: "Model",
+    firmware: "Firmware",
+    debug: "Debug",
+    none: "none",
+    debugActive: "Active",
+    debugIdle: "Configured, no output",
+    debugMissing: "Not in setup",
+    inputStatus: "Input status",
+    inputLayout: "Input layout",
+    crossover: "Crossover",
+    volumeMax: "Volume max",
+    readDecoder: "Reading decoder…",
+    decoderLive: "Decoder live.",
+    decoderUnreadable: "Decoder data unreadable.",
+    decoderLoadFail: "Decoder failed to load.",
     settings: "Settings.",
     settingsLoadFail: "Settings failed to load.",
     pageLoadFail: "Page failed to load.",
@@ -237,6 +417,7 @@ const I18N = {
   }
 };
 let uiLanguage = "de";
+let lastDecoderData = null;
 function t(key, vars){
   const table = I18N[uiLanguage] || I18N.de;
   let text = table[key] || I18N.de[key] || key;
@@ -263,6 +444,7 @@ function applyLanguage(next){
   const languageSelect = document.getElementById("uiLanguage");
   if(languageSelect) languageSelect.value = uiLanguage;
   refreshPresetList();
+  if(page === "decoder" && lastDecoderData) renderDecoder(lastDecoderData);
 }
 const memoryPresets = {eq:{}, levels:{}};
 let previewVolume = {volume:40, mute:false};
@@ -289,6 +471,32 @@ if(location.protocol === "file:"){
       }
       return respond({host:previewHost, masterAsFader:previewMasterAsFader, language:previewLanguage});
     }
+    if(target.startsWith("/decoder")) return respond({
+      source:"CBL/SAT", signal:"Dolby Atmos", soundMode:"Dolby Atmos", sampleRate:"48 kHz",
+      volume:55, mute:false, power:true, zone:true, layout:"7.0", activitySource:"derived", objectAudio:true,
+      speakers:[
+        {id:"FHL",label:"FHL",row:"height",configured:false,active:false,input:null,level:null,distance:null,size:"None"},
+        {id:"FHR",label:"FHR",row:"height",configured:false,active:false,input:null,level:null,distance:null,size:"None"},
+        {id:"TFL",label:"TFL",row:"height",configured:false,active:false,input:null,level:null,distance:null,size:"None"},
+        {id:"TFR",label:"TFR",row:"height",configured:false,active:false,input:null,level:null,distance:null,size:"None"},
+        {id:"TML",label:"TML",row:"height",configured:false,active:false,input:null,level:null,distance:null,size:"None"},
+        {id:"TMR",label:"TMR",row:"height",configured:false,active:false,input:null,level:null,distance:null,size:"None"},
+        {id:"FL",label:"FL",row:"front",configured:true,active:true,input:null,level:5,distance:3,size:"Large"},
+        {id:"C",label:"C",row:"front",configured:true,active:true,input:null,level:3.5,distance:2.8,size:"Small"},
+        {id:"FR",label:"FR",row:"front",configured:true,active:true,input:null,level:5,distance:3,size:"Large"},
+        {id:"SL",label:"SL",row:"surround",configured:true,active:true,input:null,level:0.5,distance:2,size:"Large"},
+        {id:"SR",label:"SR",row:"surround",configured:true,active:true,input:null,level:0.5,distance:2,size:"Large"},
+        {id:"SBL",label:"SBL",row:"back",configured:true,active:true,input:null,level:12,distance:4,size:"Small"},
+        {id:"SBR",label:"SBR",row:"back",configured:true,active:true,input:null,level:12,distance:4,size:"Small"},
+        {id:"SW",label:"SW",row:"sub",configured:false,active:false,input:null,level:null,distance:null,size:"No"}
+      ],
+      input:{signal:"Dolby Atmos", format:"Atmos", surround:"DOLBY ATMOS", sampleRate:"48 kHz", signalCode:"25", signalName:"Dolby Atmos", dialogNorm:"NON", flag:"NON", status:"22220000", digitalIn:"HDMI", mode:"Dolby Atmos"},
+      video:{input:"4K:60Hz", output:"4K:60Hz", hdrIn:"---", hdrOut:"---", colorSpace:"RGB", pixelDepth:"8bits", monitorHdr:"HDR10/HLG"},
+      zone2:{power:false, source:"Source", volume:40, mute:false},
+      audyssey:{multEq:"OFF", dynamicEq:"OFF", dynamicVolume:"OFF", refLevel:"0"},
+      receiver:{model:"Denon AVR-X1600H", firmware:"9400-9190-4071-9031", dts:"3.90.50.82", eco:"ON", dimmer:"DAR", volumeMax:"80"},
+      setup:{front:"Large", center:"Small", surround:"Large", surroundBack:"Small", subwoofer:"No", crossovers:{FRO:"040", CEN:"040", SUA:"060", SBK:"080"}}
+    });
     if(target.startsWith("/volume")){
       if(method === "POST" && body) Object.assign(previewVolume, body);
       return respond(previewVolume);
@@ -323,6 +531,9 @@ let levelsLocked = false;
 let dragKey = null;
 let masterAsFader = false;
 let masterVolume = 0;
+let decoderTimer = null;
+let decoderBusy = false;
+let pageToken = 0;
 const LEVEL_PAIRS = {"0":"2","2":"0","7":"5","5":"7","8":"4","4":"8"};
 const MASTER_RANGE = {min:0, max:98};
 
@@ -552,7 +763,7 @@ function syncDeckTools(){
   const lock = document.getElementById("btnLock");
   const onLevels = page === "levels";
   tools.classList.toggle("idle", !onLevels);
-  tools.classList.toggle("hidden", page === "settings");
+  tools.classList.toggle("hidden", page === "settings" || page === "decoder");
   lock.classList.toggle("on", levelsLocked);
   lock.setAttribute("aria-pressed", levelsLocked ? "true" : "false");
 }
@@ -583,6 +794,7 @@ function sendAll(){
     .catch(() => setStatus(t("sendFail"), true));
 }
 async function loadPage(){
+  if(page === "decoder" || page === "settings") return;
   setStatus(page === "levels" ? t("readLevels") : t("readEq"));
   const response = await fetch(page === "levels" ? "/levels" : "/eq");
   if(!response.ok) throw new Error("HTTP " + response.status);
@@ -669,12 +881,183 @@ document.getElementById("mute").addEventListener("click", () => {
 });
 document.getElementById("modeEq").addEventListener("click", () => switchPage("eq"));
 document.getElementById("modeLevels").addEventListener("click", () => switchPage("levels"));
+document.getElementById("modeDecoder").addEventListener("click", () => switchPage("decoder"));
 document.getElementById("modeSettings").addEventListener("click", () => switchPage("settings"));
-function showSettings(show){
-  document.querySelector(".presets").classList.toggle("hidden", show);
-  document.getElementById("deck").classList.toggle("hidden", show);
-  document.getElementById("settings").classList.toggle("hidden", !show);
+function showChrome(mode){
+  const overlay = mode === "settings" || mode === "decoder";
+  document.querySelector(".presets").classList.toggle("hidden", overlay);
+  document.getElementById("deck").classList.toggle("hidden", overlay);
+  document.getElementById("settings").classList.toggle("hidden", mode !== "settings");
+  document.getElementById("decoder").classList.toggle("hidden", mode !== "decoder");
   syncDeckTools();
+}
+function showSettings(show){
+  showChrome(show ? "settings" : page);
+}
+function dash(value){
+  if(value === null || value === undefined || value === "") return "–";
+  if(typeof value === "boolean") return value ? t("on") : t("off");
+  return String(value);
+}
+function infoCard(title, rows){
+  const card = document.createElement("section");
+  card.className = "info-card";
+  const heading = document.createElement("h3");
+  heading.textContent = title;
+  card.append(heading);
+  rows.forEach(([label, value]) => {
+    const row = document.createElement("div");
+    row.className = "info-row";
+    const name = document.createElement("span");
+    name.textContent = label;
+    const data = document.createElement("b");
+    data.textContent = dash(value);
+    row.append(name, data);
+    card.append(row);
+  });
+  return card;
+}
+function renderDecoder(data){
+  lastDecoderData = data;
+  const room = document.getElementById("speakerRoom");
+  room.querySelectorAll(".spk-row").forEach(node => node.remove());
+  const rows = [
+    ["height", (() => {
+      const heights = data.speakers.filter(speaker => speaker.row === "height");
+      const present = heights.filter(speaker => speaker.configured || speaker.active);
+      return present.length ? present : heights.filter(speaker => speaker.id === "FHL" || speaker.id === "FHR");
+    })()],
+    ["front", data.speakers.filter(speaker => speaker.row === "front")],
+    ["surround", data.speakers.filter(speaker => speaker.row === "surround")],
+    ["back", data.speakers.filter(speaker => speaker.row === "back")],
+    ["sub", data.speakers.filter(speaker => speaker.row === "sub")]
+  ];
+  rows.forEach(([name, speakers]) => {
+    if(!speakers.length) return;
+    const row = document.createElement("div");
+    row.className = "spk-row " + name;
+    speakers.forEach(speaker => {
+      const box = document.createElement("div");
+      box.className = "spk " + (!speaker.configured ? "missing" : speaker.active ? "active" : "idle");
+      const label = document.createElement("b");
+      label.textContent = speaker.label;
+      const meta = document.createElement("span");
+      if(!speaker.configured) meta.textContent = t("missing");
+      else if(typeof speaker.level === "number") meta.textContent = speaker.level.toFixed(1) + " dB";
+      else meta.textContent = speaker.active ? t("active") : t("idle");
+      box.append(label, meta);
+      box.title = [
+        speaker.label,
+        speaker.configured ? t("inSetup") : t("notInSetup"),
+        speaker.active ? t("outputActive") : t("noOutput"),
+        speaker.size ? t("size") + " " + speaker.size : "",
+        typeof speaker.distance === "number" ? speaker.distance.toFixed(2) + " m" : ""
+      ].filter(Boolean).join(" · ");
+      row.append(box);
+    });
+    room.append(row);
+  });
+  document.getElementById("decoderTitle").textContent = data.soundMode || data.signal || t("noSignal");
+  const bits = [data.source, data.layout, data.sampleRate].filter(Boolean);
+  document.getElementById("decoderSub").textContent = bits.join(" · ") || t("noSignalInfo");
+  const sourceLabel = data.activitySource === "receiver" ? t("activityReceiver") : t("activityDerived");
+  document.getElementById("decoderLive").textContent = sourceLabel + " · " + new Date().toLocaleTimeString(uiLanguage === "en" ? "en-GB" : "de-DE");
+  const cards = document.getElementById("decoderCards");
+  cards.innerHTML = "";
+  cards.append(
+    infoCard(t("input"), [
+      [t("source"), data.source],
+      [t("signal"), data.input && data.input.signal],
+      [t("format"), data.input && data.input.format],
+      [t("surround"), data.input && data.input.surround],
+      [t("sampleRate"), data.sampleRate],
+      [t("signalCode"), data.input && ((data.input.signalName || "") + (data.input.signalCode ? " (" + data.input.signalCode + ")" : ""))],
+      [t("digitalIn"), data.input && data.input.digitalIn],
+      [t("dialogNorm"), data.input && data.input.dialogNorm],
+      [t("flag"), data.input && data.input.flag]
+    ]),
+    infoCard(t("playback"), [
+      [t("soundMode"), data.soundMode],
+      [t("volume"), typeof data.volume === "number" ? data.volume.toFixed(1) : data.volume],
+      ["Mute", data.mute],
+      [t("power"), data.power],
+      [t("mainZone"), data.zone],
+      [t("layout"), data.layout],
+      [t("objectAudio"), data.objectAudio]
+    ]),
+    infoCard(t("video"), [
+      [t("input"), data.video && data.video.input],
+      [t("output"), data.video && data.video.output],
+      [t("hdrIn"), data.video && data.video.hdrIn],
+      [t("hdrOut"), data.video && data.video.hdrOut],
+      [t("color"), data.video && data.video.colorSpace],
+      [t("bitDepth"), data.video && data.video.pixelDepth],
+      [t("monitorHdr"), data.video && data.video.monitorHdr]
+    ]),
+    infoCard(t("setup"), [
+      ["Front", data.setup && data.setup.front],
+      ["Center", data.setup && data.setup.center],
+      ["Surround", data.setup && data.setup.surround],
+      ["Surround Back", data.setup && data.setup.surroundBack],
+      ["Subwoofer", data.setup && data.setup.subwoofer],
+      ["MultEQ", data.audyssey && data.audyssey.multEq],
+      ["Dynamic EQ", data.audyssey && data.audyssey.dynamicEq],
+      ["Dynamic Volume", data.audyssey && data.audyssey.dynamicVolume]
+    ]),
+    infoCard(t("zonesDevice"), [
+      ["Zone 2", data.zone2 && data.zone2.power],
+      [t("zone2Source"), data.zone2 && data.zone2.source],
+      [t("zone2Level"), data.zone2 && data.zone2.volume],
+      [t("model"), data.receiver && data.receiver.model],
+      [t("firmware"), data.receiver && data.receiver.firmware],
+      ["DTS", data.receiver && data.receiver.dts],
+      ["ECO", data.receiver && data.receiver.eco],
+      ["Dimmer", data.receiver && data.receiver.dimmer]
+    ])
+  );
+  const debug = document.createElement("section");
+  debug.className = "info-card debug-card";
+  debug.innerHTML = "<h3>" + t("debug") + "</h3>";
+  const pre = document.createElement("pre");
+  const active = (data.speakers || []).filter(speaker => speaker.active).map(speaker => speaker.label).join(" ") || t("none");
+  const idle = (data.speakers || []).filter(speaker => speaker.configured && !speaker.active).map(speaker => speaker.label).join(" ") || t("none");
+  const missing = (data.speakers || []).filter(speaker => !speaker.configured).map(speaker => speaker.label).join(" ") || t("none");
+  pre.textContent = [
+    t("debugActive") + ": " + active,
+    t("debugIdle") + ": " + idle,
+    t("debugMissing") + ": " + missing,
+    t("inputStatus") + ": " + dash(data.input && data.input.status),
+    t("inputLayout") + ": " + dash(data.inputLayout),
+    t("crossover") + ": " + JSON.stringify((data.setup && data.setup.crossovers) || {}),
+    t("volumeMax") + ": " + dash(data.receiver && data.receiver.volumeMax)
+  ].join("\n");
+  debug.append(pre);
+  cards.append(debug);
+}
+async function loadDecoder(){
+  if(decoderBusy) return;
+  decoderBusy = true;
+  try{
+    const response = await fetch("/decoder");
+    if(!response.ok) throw new Error("HTTP " + response.status);
+    const data = await response.json();
+    if(page === "decoder") renderDecoder(data);
+  }finally{
+    decoderBusy = false;
+  }
+}
+function startDecoderPoll(){
+  stopDecoderPoll();
+  decoderTimer = setInterval(() => {
+    if(page !== "decoder" || decoderBusy) return;
+    loadDecoder().catch(() => setStatus(t("decoderUnreadable"), true));
+  }, 4000);
+}
+function stopDecoderPoll(){
+  if(decoderTimer){
+    clearInterval(decoderTimer);
+    decoderTimer = null;
+  }
 }
 async function loadSettings(){
   const response = await fetch("/settings");
@@ -689,26 +1072,44 @@ async function loadSettings(){
 async function switchPage(next){
   if(next === page) return;
   page = next;
+  const token = ++pageToken;
   document.getElementById("modeEq").classList.toggle("active", page === "eq");
   document.getElementById("modeLevels").classList.toggle("active", page === "levels");
+  document.getElementById("modeDecoder").classList.toggle("active", page === "decoder");
   document.getElementById("modeSettings").classList.toggle("active", page === "settings");
   setPresetMessage("");
+  stopDecoderPoll();
   if(page === "settings"){
-    showSettings(true);
+    showChrome("settings");
     try{
       await loadSettings();
+      if(token !== pageToken) return;
       setStatus(t("settings"));
     }catch(error){
-      setStatus(t("settingsLoadFail"), true);
+      if(token === pageToken) setStatus(t("settingsLoadFail"), true);
     }
     return;
   }
-  showSettings(false);
+  if(page === "decoder"){
+    showChrome("decoder");
+    try{
+      setStatus(t("readDecoder"));
+      await loadDecoder();
+      if(token !== pageToken || page !== "decoder") return;
+      startDecoderPoll();
+      setStatus(t("decoderLive"));
+    }catch(error){
+      if(token === pageToken) setStatus(t("decoderLoadFail"), true);
+    }
+    return;
+  }
+  showChrome(page);
   try{
     await loadPresets();
+    if(token !== pageToken) return;
     await loadPage();
   }catch(error){
-    setStatus(t("pageLoadFail"), true);
+    if(token === pageToken) setStatus(t("pageLoadFail"), true);
   }
 }
 document.getElementById("btnLock").addEventListener("click", () => setLevelsLocked(!levelsLocked));

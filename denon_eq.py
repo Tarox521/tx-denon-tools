@@ -2,6 +2,8 @@ from flask import Flask, request, jsonify, Response
 from flask_cors import CORS
 import json
 import os
+import re
+import socket
 import threading
 import xml.etree.ElementTree as ET
 from pathlib import Path
@@ -191,6 +193,532 @@ def write_volume(volume=None, mute=None):
     if mute is not None:
         receiver_request("/ajax/control/set_config", {"type": 1, "data": f"<Mute>{1 if mute else 2}</Mute>"})
 
+SIGNAL_CODES = {
+    "00": "Kein Signal",
+    "01": "Analog",
+    "02": "PCM",
+    "03": "Dolby Digital",
+    "04": "Dolby Digital Plus",
+    "05": "Dolby TrueHD",
+    "06": "DTS",
+    "08": "DTS-HD High Resolution",
+    "09": "DTS-HD Master Audio",
+    "12": "Dolby Digital",
+    "13": "PCM Zero",
+    "23": "Dolby Atmos / TrueHD",
+    "24": "Dolby Atmos / DD+",
+    "25": "Dolby Atmos",
+    "32": "DTS:X Master Audio",
+}
+SPEAKER_LAYOUT = (
+    {"id": "FHL", "label": "FHL", "row": "height", "telnet": "FHL", "config": "FRH"},
+    {"id": "FHR", "label": "FHR", "row": "height", "telnet": "FHR", "config": "FRH"},
+    {"id": "TFL", "label": "TFL", "row": "height", "telnet": "TFL", "config": "TFR"},
+    {"id": "TFR", "label": "TFR", "row": "height", "telnet": "TFR", "config": "TFR"},
+    {"id": "TML", "label": "TML", "row": "height", "telnet": "TML", "config": "TPM"},
+    {"id": "TMR", "label": "TMR", "row": "height", "telnet": "TMR", "config": "TPM"},
+    {"id": "FL", "label": "FL", "row": "front", "telnet": "FL", "config": "FRO", "ajax": "0"},
+    {"id": "C", "label": "C", "row": "front", "telnet": "C", "config": "CEN", "ajax": "1"},
+    {"id": "FR", "label": "FR", "row": "front", "telnet": "FR", "config": "FRO", "ajax": "2"},
+    {"id": "SL", "label": "SL", "row": "surround", "telnet": "SL", "config": "SUA", "ajax": "8"},
+    {"id": "SR", "label": "SR", "row": "surround", "telnet": "SR", "config": "SUA", "ajax": "4"},
+    {"id": "SBL", "label": "SBL", "row": "back", "telnet": "SBL", "config": "SBK", "ajax": "7"},
+    {"id": "SBR", "label": "SBR", "row": "back", "telnet": "SBR", "config": "SBK", "ajax": "5"},
+    {"id": "SW", "label": "SW", "row": "sub", "telnet": "SW", "config": "SWF"},
+)
+SIZE_LABELS = {
+    "LAR": "Large",
+    "SMA": "Small",
+    "NON": "None",
+    "YES": "Yes",
+    "NO": "No",
+    "1SP": "1 speaker",
+    "2SP": "2 speakers",
+}
+STEREO_HINTS = ("STEREO", "DIRECT", "PURE DIRECT", "PURE", "VIRTUAL")
+OBJECT_HINTS = ("ATMOS", "DTS:X", "DTS X", "AURO")
+TELNET_COMMANDS = (
+    "PW?",
+    "ZM?",
+    "Z2?",
+    "SI?",
+    "MS?",
+    "MU?",
+    "MV?",
+    "SD?",
+    "SYSDA ?",
+    "SYSMI ?",
+    "SSINFAISSIG ?",
+    "SSINFAISFOR ?",
+    "SSINFAISSUR ?",
+    "SSINFAISFSV ?",
+    "SSINFAISOFF ?",
+    "SSINFAISFLG ?",
+    "SSINFAISSTS ?",
+    "SSINFSIGRES ?",
+    "SSSPC ?",
+    "CV?",
+    "SSLEV ?",
+    "SSSDE ?",
+    "SSCFR ?",
+    "PSMULTEQ:?",
+    "PSDYNEQ?",
+    "PSDYNVOL?",
+    "PSREFLEV?",
+    "ECO?",
+    "DIM ?",
+    "NSFRN ?",
+    "SSINFFRMAVR ?",
+    "SSINFFRMDTS ?",
+)
+
+def _printable(value: str) -> str:
+    return "".join(char for char in value if 32 <= ord(char) <= 126).strip()
+
+def _xml_text(root, path: str) -> str:
+    if root is None:
+        return ""
+    node = root.find(path)
+    if node is None or node.text is None:
+        return ""
+    return node.text.strip()
+
+def _try_xml(path, params):
+    try:
+        return ET.fromstring(receiver_request(path, params))
+    except Exception:
+        return None
+
+def _telnet_lines(commands=TELNET_COMMANDS, timeout=2.4):
+    if not RECV_HOST:
+        return []
+    lines = []
+    try:
+        with socket.create_connection((RECV_HOST, 23), timeout=timeout) as sock:
+            sock.settimeout(0.2)
+            try:
+                sock.recv(4096)
+            except socket.timeout:
+                pass
+            for command in commands:
+                sock.sendall((command + "\r").encode("ascii"))
+                time.sleep(0.035)
+            deadline = time.time() + 1.8
+            idle_deadline = time.time() + 0.35
+            buffer = b""
+            while time.time() < deadline:
+                try:
+                    chunk = sock.recv(4096)
+                except socket.timeout:
+                    if buffer and time.time() >= idle_deadline:
+                        break
+                    continue
+                if not chunk:
+                    break
+                buffer += chunk
+                idle_deadline = time.time() + 0.28
+            for raw in buffer.split(b"\r"):
+                text = raw.decode("latin-1", errors="replace").strip()
+                if text:
+                    lines.append(text)
+    except OSError:
+        return lines
+    return lines
+
+def _telnet_map(lines):
+    mapped = {}
+    extras = {
+        "cv": {},
+        "levels": {},
+        "distances": {},
+        "config": {},
+        "crossovers": {},
+        "video": {},
+    }
+    for line in lines:
+        if line.startswith("CV") and line != "CVEND" and " " in line:
+            name, value = line[2:].split(" ", 1)
+            extras["cv"][name] = value.strip()
+            continue
+        if line.startswith("SSLEV") and line != "SSLEV END" and " " in line:
+            extras["levels"][line[5:line.index(" ")]] = line.split(" ", 1)[1].strip()
+            continue
+        if line.startswith("SSSDE") and line != "SSSDE END" and " " in line:
+            extras["distances"][line[5:line.index(" ")]] = line.split(" ", 1)[1].strip()
+            continue
+        if line.startswith("SSSPC") and " " in line:
+            key = line[5:line.index(" ")]
+            value = line.split(" ", 1)[1].strip()
+            if value in {"1SP", "2SP"}:
+                extras["config"][key + "COUNT"] = value
+            else:
+                extras["config"][key] = value
+            continue
+        if line.startswith("SSCFR") and line not in {"SSCFR END", "SSCFR IDV"} and " " in line:
+            extras["crossovers"][line[5:line.index(" ")]] = line.split(" ", 1)[1].strip()
+            continue
+        if line.startswith("SSINFSIGRES "):
+            payload = line.split(" ", 1)[1].strip()
+            if payload[:1] in {"I", "O"}:
+                extras["video"]["in" if payload[0] == "I" else "out"] = payload[1:].strip()
+            continue
+        if line.startswith("SSINFAISFOR "):
+            mapped["inputFormat"] = _printable(line.split(" ", 1)[1])
+            continue
+        prefixes = (
+            ("SSINFAISSIG ", "signalCode"),
+            ("SSINFAISSUR ", "inputSurround"),
+            ("SSINFAISFSV ", "sampleRate"),
+            ("SSINFAISOFF ", "dialogNorm"),
+            ("SSINFAISFLG ", "signalFlag"),
+            ("SSINFAISSTS ", "inputStatus"),
+            ("SYSDA ", "detectedAudio"),
+            ("SYSMI ", "inputMode"),
+            ("SSINFFRMAVR ", "firmware"),
+            ("SSINFFRMDTS ", "dts"),
+            ("NSFRN ", "model"),
+            ("PSMULTEQ:", "multEq"),
+            ("PSDYNEQ ", "dynamicEq"),
+            ("PSDYNVOL ", "dynamicVol"),
+            ("PSREFLEV ", "refLevel"),
+            ("DIM ", "dimmer"),
+            ("ECO", "eco"),
+            ("MVMAX ", "volumeMax"),
+        )
+        matched = False
+        for prefix, key in prefixes:
+            if line.startswith(prefix):
+                mapped[key] = _printable(line[len(prefix):])
+                matched = True
+                break
+        if matched:
+            continue
+        if line in {"PWON", "PWSTANDBY"}:
+            mapped["power"] = line == "PWON"
+        elif line in {"ZMON", "ZMOFF"}:
+            mapped["zone"] = line == "ZMON"
+        elif line in {"Z2ON", "Z2OFF"}:
+            mapped["zone2"] = line == "Z2ON"
+        elif line.startswith("Z2") and line not in {"Z2MUON", "Z2MUOFF", "Z2ON", "Z2OFF"} and " " not in line:
+            rest = line[2:]
+            if rest.isdigit():
+                mapped["zone2Volume"] = int(rest) / (10.0 if len(rest) == 3 else 1.0)
+            else:
+                mapped["zone2Source"] = rest
+        elif line.startswith("SI") and not line.startswith("SID"):
+            mapped["source"] = line[2:]
+        elif line.startswith("MS"):
+            mapped["soundMode"] = line[2:]
+        elif line in {"MUON", "MUOFF"}:
+            mapped["mute"] = line == "MUON"
+        elif line.startswith("MV") and line[2:].isdigit():
+            raw = line[2:]
+            mapped["volume"] = int(raw) / (10.0 if len(raw) == 3 else 1.0)
+        elif line.startswith("SD"):
+            mapped["digitalIn"] = line[2:]
+    mapped.update(extras)
+    return mapped
+
+def _appcommand(name: str):
+    if not RECV_HOST:
+        return None
+    body = (
+        '<?xml version="1.0" encoding="utf-8"?>'
+        f'<tx><cmd id="3"><name>{name}</name></cmd></tx>'
+    )
+    try:
+        response = requests.post(
+            f"http://{RECV_HOST}:8080/goform/AppCommand0300.xml",
+            data=body,
+            headers={"Content-Type": "text/xml"},
+            timeout=4,
+        )
+        response.raise_for_status()
+        return ET.fromstring(response.text)
+    except Exception:
+        return None
+
+def _active_speaker_map():
+    root = _appcommand("GetActiveSpeaker")
+    speakers = {}
+    if root is None:
+        return speakers
+    for node in root.iter("listvalue"):
+        channel = (node.findtext("param") or node.findtext("name") or "").strip().upper()
+        control = (node.attrib.get("control") or node.findtext("control") or "").strip()
+        if not channel:
+            text = (node.text or "").strip().upper()
+            channel = text
+        if channel:
+            speakers[channel] = control or "1"
+    if not speakers:
+        for node in root.iter("param"):
+            channel = (node.attrib.get("name") or "").strip().upper()
+            control = (node.attrib.get("control") or (node.text or "")).strip()
+            if channel:
+                speakers[channel] = control or "1"
+    return speakers
+
+def _level_db(raw) -> float | None:
+    try:
+        number = int(str(raw).strip())
+    except (TypeError, ValueError):
+        return None
+    if number >= 100:
+        return (number - 500) / 10.0
+    return float(number - 50)
+
+def _distance_m(raw) -> float | None:
+    digits = re.sub(r"[^0-9]", "", str(raw or ""))
+    if not digits:
+        return None
+    return int(digits) / 100.0
+
+def _is_stereo_mode(sound_mode: str) -> bool:
+    text = (sound_mode or "").upper()
+    if "MULTI CH STEREO" in text or "MCH STEREO" in text:
+        return False
+    return any(hint in text for hint in STEREO_HINTS)
+
+def _is_object_audio(*parts) -> bool:
+    text = " ".join(part or "" for part in parts).upper()
+    return any(hint in text for hint in OBJECT_HINTS)
+
+def _configured_speakers(telnet, ajax_levels):
+    configured = set()
+    config = telnet.get("config") or {}
+    cv = telnet.get("cv") or {}
+    for speaker in SPEAKER_LAYOUT:
+        size = (config.get(speaker["config"]) or "").upper()
+        if speaker["id"] in cv or speaker["telnet"] in cv:
+            configured.add(speaker["id"])
+        elif speaker["id"] == "SW" and size in {"YES", "1SP", "2SP"}:
+            configured.add("SW")
+        elif size and size not in {"NON", "NO"} and speaker["id"] != "SW":
+            if speaker["config"] == "SBK" and speaker["id"] in {"SBL", "SBR"}:
+                if (config.get("SBK") or "").upper() != "NON":
+                    configured.add(speaker["id"])
+            elif speaker["config"] != "SBK":
+                configured.add(speaker["id"])
+    if ajax_levels:
+        for channel in ajax_levels:
+            name = SPEAKER_NAMES.get(channel["id"])
+            if name:
+                configured.add(name)
+    return configured
+
+def _input_channels(telnet, source_signal: str):
+    layout = telnet.get("inputFormat") or ""
+    match = re.search(r"(\d)/(\d)/\.(\d)", layout)
+    if match:
+        front, surround, lfe = (int(match.group(1)), int(match.group(2)), int(match.group(3)))
+        channels = set()
+        if front >= 1:
+            channels.add("FL")
+        if front >= 2:
+            channels.add("FR")
+        if front >= 3:
+            channels.add("C")
+        if surround >= 2:
+            channels.update({"SL", "SR"})
+        if surround >= 4:
+            channels.update({"SBL", "SBR"})
+        if lfe:
+            channels.add("SW")
+        return channels, layout
+    blob = " ".join([
+        layout,
+        source_signal or "",
+        telnet.get("detectedAudio") or "",
+        telnet.get("inputSurround") or "",
+        SIGNAL_CODES.get(telnet.get("signalCode") or "", ""),
+    ]).upper()
+    if _is_object_audio(blob):
+        return None, layout or telnet.get("detectedAudio") or source_signal
+    if any(token in blob for token in ("7.1", "7CH", "7 CH")):
+        return {"FL", "FR", "C", "SW", "SL", "SR", "SBL", "SBR"}, layout
+    if any(token in blob for token in ("5.1", "5CH", "5 CH")):
+        return {"FL", "FR", "C", "SW", "SL", "SR"}, layout
+    if any(token in blob for token in ("PCM", "ANALOG", "STEREO", "2.0", "2CH")):
+        return {"FL", "FR"}, layout
+    return None, layout
+
+def read_decoder():
+    info = _try_xml("/ajax/info/get_config", {"type": 1})
+    video = _try_xml("/ajax/info/get_config", {"type": 3})
+    general = _try_xml("/ajax/general/get_config", {"type": 12})
+    control = _try_xml("/ajax/control/get_config", {"type": 1})
+    zone2 = _try_xml("/ajax/control/get_config", {"type": 2})
+    levels_root = _try_xml("/ajax/speakers/get_config", {"type": 5})
+    telnet = _telnet_map(_telnet_lines())
+    active_map = _active_speaker_map()
+
+    ajax_levels = []
+    if levels_root is not None:
+        for node in levels_root.iter("Speaker"):
+            index = node.attrib.get("index")
+            raw = (node.text or "").strip()
+            if index is None or raw == "" or node.attrib.get("display") == "1":
+                continue
+            ajax_levels.append({"id": str(int(index)), "db": int(raw) / 10.0})
+
+    source = _xml_text(info, "Source") or _xml_text(general, "Zone/MainZone/SelectSource") or telnet.get("source") or ""
+    signal = _xml_text(info, "Signal") or _xml_text(general, "Audio/InputSignal") or telnet.get("detectedAudio") or ""
+    sound = _xml_text(info, "Sound") or _xml_text(general, "Audio/SoundMode") or telnet.get("soundMode") or telnet.get("inputMode") or ""
+    sample = _xml_text(general, "Audio/SampleRate") or ((telnet.get("sampleRate") or "") + ("Hz" if telnet.get("sampleRate") else ""))
+    if sample.endswith("K") and "Hz" not in sample:
+        sample = sample.replace("K", " kHz")
+    volume = None
+    mute = telnet.get("mute")
+    power = telnet.get("power")
+    zone_on = telnet.get("zone")
+    if control is not None:
+        zone = control if control.tag == "MainZone" else control.find("MainZone")
+        if zone is not None:
+            try:
+                volume = int(zone.findtext("Volume") or "0") / 10.0
+            except ValueError:
+                volume = None
+            mute = (zone.findtext("Mute") or "") == "1"
+            power = (zone.findtext("Power") or "") == "1"
+            if not sound:
+                sound = (zone.findtext("SoundMode") or "").strip()
+    if volume is None:
+        volume = telnet.get("volume")
+
+    configured = _configured_speakers(telnet, ajax_levels)
+    input_channels, input_layout = _input_channels(telnet, signal)
+    stereo_mode = _is_stereo_mode(sound)
+    no_signal = (telnet.get("signalCode") in {"00", "13"}) or signal.upper() in {"", "UNKNOWN", "UNLOCK", "NONE"}
+    playing = bool(power) and bool(zone_on if zone_on is not None else True) and not bool(mute) and not no_signal
+    activity_source = "receiver" if active_map else "derived"
+
+    speakers = []
+    for spec in SPEAKER_LAYOUT:
+        speaker_id = spec["id"]
+        is_configured = speaker_id in configured
+        receiver_state = active_map.get(speaker_id) or active_map.get(spec["telnet"])
+        if receiver_state is not None:
+            active = receiver_state == "2"
+            present = receiver_state in {"1", "2"}
+            is_configured = is_configured or present
+        elif not is_configured or not playing:
+            active = False
+        elif stereo_mode:
+            active = speaker_id in {"FL", "FR"} or (speaker_id == "SW" and is_configured)
+        else:
+            active = True
+        input_present = None if input_channels is None else speaker_id in input_channels
+        ajax_id = spec.get("ajax")
+        level = None
+        if ajax_id:
+            found = next((item["db"] for item in ajax_levels if item["id"] == ajax_id), None)
+            level = found
+        if level is None:
+            level = _level_db((telnet.get("levels") or {}).get(spec["telnet"]))
+        speakers.append({
+            "id": speaker_id,
+            "label": spec["label"],
+            "row": spec["row"],
+            "configured": is_configured,
+            "active": bool(active and is_configured),
+            "input": input_present,
+            "level": level,
+            "distance": _distance_m((telnet.get("distances") or {}).get(spec["telnet"])),
+            "size": SIZE_LABELS.get((telnet.get("config") or {}).get(spec["config"], ""), (telnet.get("config") or {}).get(spec["config"])),
+        })
+
+    layout_count = sum(1 for speaker in speakers if speaker["configured"] and speaker["id"] != "SW")
+    has_sub = any(speaker["configured"] and speaker["id"] == "SW" for speaker in speakers)
+    heights = sum(1 for speaker in speakers if speaker["configured"] and speaker["row"] == "height")
+    layout = f"{layout_count}.{1 if has_sub else 0}"
+    if heights:
+        layout += f".{heights}"
+
+    video_in = _xml_text(video, "Resolution/Input") or (telnet.get("video") or {}).get("in") or ""
+    video_out = _xml_text(video, "Resolution/Output") or (telnet.get("video") or {}).get("out") or ""
+    zone2_power = None
+    zone2_volume = None
+    zone2_mute = None
+    zone2_source = telnet.get("zone2Source") or _xml_text(general, "Zone/Zone2/SelectSource")
+    if zone2 is not None:
+        zone2_power = (zone2.findtext("Power") or "") == "1"
+        try:
+            zone2_volume = int(zone2.findtext("Volume") or "0") / 10.0
+        except ValueError:
+            zone2_volume = telnet.get("zone2Volume")
+        zone2_mute = (zone2.findtext("Mute") or "") == "1"
+
+    reachable = any([info is not None, general is not None, control is not None, bool(telnet)])
+    if not reachable:
+        raise ValueError("receiver unreachable")
+
+    return {
+        "source": source,
+        "signal": signal,
+        "soundMode": sound,
+        "sampleRate": sample.strip(),
+        "volume": volume,
+        "mute": bool(mute),
+        "power": bool(power) if power is not None else None,
+        "zone": bool(zone_on) if zone_on is not None else None,
+        "layout": layout,
+        "activitySource": activity_source,
+        "objectAudio": _is_object_audio(signal, sound, telnet.get("detectedAudio"), telnet.get("inputFormat")),
+        "inputLayout": input_layout,
+        "speakers": speakers,
+        "input": {
+            "signal": signal,
+            "format": telnet.get("inputFormat") or _xml_text(general, "Audio/Format"),
+            "surround": telnet.get("inputSurround") or "",
+            "sampleRate": sample.strip(),
+            "signalCode": telnet.get("signalCode") or "",
+            "signalName": SIGNAL_CODES.get(telnet.get("signalCode") or "", ""),
+            "dialogNorm": telnet.get("dialogNorm") or "",
+            "flag": telnet.get("signalFlag") or "",
+            "status": telnet.get("inputStatus") or "",
+            "digitalIn": telnet.get("digitalIn") or "",
+            "mode": telnet.get("inputMode") or "",
+        },
+        "video": {
+            "input": video_in,
+            "output": video_out,
+            "hdrIn": _xml_text(video, "HDR/Input") or _xml_text(general, "Video/HDMISignalInfo/HDR"),
+            "hdrOut": _xml_text(video, "HDR/Output"),
+            "colorSpace": _xml_text(video, "ColorSpace/Input") or _xml_text(general, "Video/HDMISignalInfo/ColorSpace"),
+            "pixelDepth": _xml_text(video, "PixelDepth/Input") or _xml_text(general, "Video/HDMISignalInfo/PixelDepth"),
+            "monitorHdr": _xml_text(general, "Video/HDMIMonitor/HDR"),
+        },
+        "zone2": {
+            "power": zone2_power if zone2_power is not None else telnet.get("zone2"),
+            "source": zone2_source,
+            "volume": zone2_volume,
+            "mute": zone2_mute,
+        },
+        "audyssey": {
+            "multEq": telnet.get("multEq") or "",
+            "dynamicEq": telnet.get("dynamicEq") or "",
+            "dynamicVolume": telnet.get("dynamicVol") or "",
+            "refLevel": telnet.get("refLevel") or "",
+        },
+        "receiver": {
+            "model": telnet.get("model") or "",
+            "firmware": telnet.get("firmware") or _xml_text(general, "Firmware/Version"),
+            "dts": telnet.get("dts") or _xml_text(general, "Firmware/DTSVersion"),
+            "eco": telnet.get("eco") or "",
+            "dimmer": telnet.get("dimmer") or "",
+            "volumeMax": telnet.get("volumeMax") or "",
+        },
+        "setup": {
+            "front": SIZE_LABELS.get((telnet.get("config") or {}).get("FRO", ""), ""),
+            "center": SIZE_LABELS.get((telnet.get("config") or {}).get("CEN", ""), ""),
+            "surround": SIZE_LABELS.get((telnet.get("config") or {}).get("SUA", ""), ""),
+            "surroundBack": SIZE_LABELS.get((telnet.get("config") or {}).get("SBK", ""), ""),
+            "subwoofer": SIZE_LABELS.get((telnet.get("config") or {}).get("SWF", ""), ""),
+            "crossovers": telnet.get("crossovers") or {},
+        },
+    }
+
 def send_to_receiver(payload_xml):
     encoded = urllib.parse.quote(payload_xml, safe='')
     ts = str(int(time.time() * 1000))
@@ -231,6 +759,16 @@ def post_levels():
     except Exception:
         return jsonify({"error": "receiver unreachable"}), 502
     return jsonify({"ok": True})
+
+@app.route("/decoder", methods=["GET"])
+def get_decoder():
+    if not RECV_HOST:
+        return jsonify({"error": "receiver not configured"}), 503
+    try:
+        payload = read_decoder()
+    except Exception:
+        return jsonify({"error": "receiver unreachable"}), 502
+    return jsonify(payload)
 
 @app.route("/volume", methods=["GET"])
 def get_volume():
