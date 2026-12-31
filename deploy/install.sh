@@ -30,7 +30,7 @@ apt-get install -y python3 python3-venv python3-pip ca-certificates
 if [[ "$SRC" != "$APP_DIR" ]]; then
   mkdir -p "$APP_DIR/web" "$APP_DIR/deploy"
   cp "$SRC/denon_eq.py" "$SRC/requirements.txt" "$APP_DIR/"
-  cp "$SRC/web/index.html" "$APP_DIR/web/"
+  cp "$SRC/web/index.html" "$SRC/web/fader-cap.png" "$APP_DIR/web/"
   cp "$SRC/deploy/denon-eq.service" "$SRC/deploy/denon-eq.env.example" "$SRC/deploy/install.sh" "$APP_DIR/deploy/"
 fi
 

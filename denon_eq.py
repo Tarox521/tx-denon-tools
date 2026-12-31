@@ -331,6 +331,11 @@ def _write_presets(presets: dict) -> None:
 def index():
     return Response(PAGE_PATH.read_text(encoding="utf-8"), mimetype="text/html")
 
+@app.route("/fader-cap.png", methods=["GET"])
+def fader_cap():
+    path = PAGE_PATH.with_name("fader-cap.png")
+    return Response(path.read_bytes(), mimetype="image/png")
+
 
 @app.route("/presets/<kind>", methods=["GET"])
 def list_presets(kind):

@@ -17,6 +17,7 @@
   --track:#050505;
   --fader:#c8c2b8;
   --track-h:360px;
+  --cap-h:62px;
 }
 *{box-sizing:border-box}
 html,body{height:100%;margin:0;background:radial-gradient(1200px 500px at 50% -10%,#2a241c,transparent 55%),var(--bg);color:var(--text);font-family:Inter,Segoe UI,Arial,sans-serif}
@@ -46,30 +47,48 @@ html,body{height:100%;margin:0;background:radial-gradient(1200px 500px at 50% -1
 .preset-message{min-height:18px;font-size:12px;color:var(--muted)}
 .quick{display:flex;gap:8px;flex-wrap:wrap;align-items:center;min-height:40px;margin-top:4px}
 .quick button{height:34px;padding:0 12px;border-radius:999px;border:1px solid var(--line);background:var(--panel-2);color:var(--text);cursor:pointer}
-.deck{min-height:470px;display:flex;justify-content:center;align-items:flex-end;gap:8px;padding:18px 4px 0;overflow-x:auto}
-.band{width:92px;display:flex;flex-direction:column;align-items:center;flex:0 0 auto}
-.band .label{height:34px;display:flex;align-items:flex-end;justify-content:center;text-align:center;font-size:12px;line-height:1.15;color:#d9d3c8;margin-bottom:8px}
-.band .value{margin-top:12px;font-size:13px;color:var(--accent);font-variant-numeric:tabular-nums}
-.track-wrap{position:relative;width:88px;height:var(--track-h)}
-.fader{position:relative;width:28px;height:100%}
-.track{position:absolute;width:6px;height:100%;left:50%;transform:translateX(-50%);background:var(--track);border-radius:3px;box-shadow:inset 0 0 0 1px rgba(255,255,255,.04)}
-.zero-line,.value-line{position:absolute;left:0;right:0;height:1px;background:rgba(255,255,255,.28);pointer-events:none}
-.value-line{background:rgba(255,255,255,.7)}
-.fader input[type=range]{-webkit-appearance:none;appearance:none;position:absolute;top:50%;left:50%;width:var(--track-h);height:36px;transform:translate(-50%,-50%) rotate(-90deg);background:transparent;outline:none;cursor:pointer;z-index:3}
+.deck-tools{min-height:48px;margin-top:10px;display:flex;justify-content:flex-end;align-items:center}
+.deck-tools.idle{visibility:hidden}
+.lock{min-width:120px;height:44px;padding:0 16px;border-radius:12px;border:1px solid var(--line);background:var(--panel);color:var(--muted);font-size:16px;font-weight:650;cursor:pointer}
+.lock.on{color:#1a1208;background:linear-gradient(180deg,var(--accent-2),var(--accent));border-color:transparent}
+.deck{min-height:470px;display:flex;justify-content:center;align-items:stretch;gap:6px;padding:12px 0 0;overflow:hidden;touch-action:none;user-select:none;-webkit-user-select:none}
+.band{flex:1 1 0;min-width:0;max-width:120px;display:flex;flex-direction:column;align-items:center;touch-action:none}
+.band .label{height:34px;display:flex;align-items:flex-end;justify-content:center;text-align:center;font-size:12px;line-height:1.15;color:#d9d3c8;margin-bottom:calc(var(--cap-h) / 2 + 6px);pointer-events:none}
+.band .value{margin-top:calc(var(--cap-h) / 2 + 6px);font-size:13px;color:var(--accent);font-variant-numeric:tabular-nums;white-space:nowrap;pointer-events:none}
+.track-wrap{position:relative;width:100%;height:var(--track-h);display:flex;justify-content:center;touch-action:none;cursor:pointer}
+.fader{position:relative;width:100%;max-width:56px;height:100%;pointer-events:none}
+.track{position:absolute;width:8px;height:100%;left:50%;transform:translateX(-50%);background:linear-gradient(90deg,#050505,#1b1b1d 45%,#050505);border-radius:4px;box-shadow:inset 0 0 0 1px rgba(255,255,255,.05),inset 0 10px 16px rgba(0,0,0,.55)}
+.zero-line{position:absolute;left:50%;width:22px;margin-left:-11px;height:1px;background:rgba(255,255,255,.22);pointer-events:none}
+.cap{position:absolute;left:50%;width:28px;height:var(--cap-h);transform:translate(-50%,-50%);background:url("/fader-cap.png") center/contain no-repeat;pointer-events:none;z-index:4;filter:drop-shadow(0 2px 3px rgba(0,0,0,.55))}
+.fader input[type=range]{-webkit-appearance:none;appearance:none;position:absolute;top:50%;left:50%;width:var(--track-h);height:44px;transform:translate(-50%,-50%) rotate(-90deg);background:transparent;outline:none;cursor:pointer;z-index:3;pointer-events:none;opacity:0}
 .fader input[type=range]::-webkit-slider-runnable-track{height:6px;background:transparent}
 .fader input[type=range]::-moz-range-track{height:6px;background:transparent}
-.fader input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:34px;height:14px;border-radius:3px;background:var(--fader);border:1px solid #111}
-.fader input[type=range]::-moz-range-thumb{width:34px;height:14px;border-radius:3px;background:var(--fader);border:1px solid #111}
-.scale{position:absolute;right:0;top:0;height:100%;width:52px;font-size:10px;color:#b7b1a6}
+.fader input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:42px;height:18px;background:transparent;border:0}
+.fader input[type=range]::-moz-range-thumb{width:42px;height:18px;background:transparent;border:0}
+.scale{position:absolute;right:0;top:0;height:100%;width:46px;font-size:10px;color:#b7b1a6;pointer-events:none}
 .scale-row{position:absolute;left:0;display:flex;align-items:center;gap:4px;transform:translateY(-50%)}
 .scale-tick{width:10px;height:1px;background:#b7b1a6}
 .status{min-height:22px;margin-top:8px;text-align:center;color:var(--muted);font-size:13px}
 .status.err{color:#f0b2ac}
 .hidden{display:none !important}
+@media(max-width:900px){
+  .scale{display:none}
+  .band{max-width:none}
+}
 @media(max-width:760px){
+  :root{--track-h:min(340px,48vh);--cap-h:50px}
+  .wrap{margin:8px auto;padding:12px 6px 10px}
   .top{grid-template-columns:1fr}
   .modes{justify-content:stretch}
-  .mode{flex:1}
+  .mode{flex:1;min-width:0}
+  .deck{min-height:0;gap:2px;padding:8px 0 0}
+  .band .label{height:28px;font-size:10px}
+  .band .value{font-size:11px}
+  .band .unit{display:none}
+  .fader{max-width:none}
+  .fader input[type=range]{height:100%}
+  .cap{width:22px}
+  .zero-line{width:16px;margin-left:-8px}
 }
 </style>
 </head>
@@ -100,6 +119,9 @@ html,body{height:100%;margin:0;background:radial-gradient(1200px 500px at 50% -1
     <div id="presetMessage" class="preset-message"></div>
     <div id="quick" class="quick"></div>
   </section>
+  <div id="deckTools" class="deck-tools idle">
+    <button id="btnLock" class="lock" type="button" aria-pressed="false">L/R lock</button>
+  </div>
   <div id="deck" class="deck"></div>
   <section id="settings" class="settings hidden">
     <label for="receiverHost">IP des Receivers</label>
@@ -127,6 +149,7 @@ if(location.protocol === "file:"){
     const body = opts.body ? JSON.parse(opts.body) : null;
     const respond = (data, status=200) => ({ok:status<300, status, json:async()=>data, text:async()=>JSON.stringify(data)});
     if(target.startsWith("/eq")) return respond({bands:{"63":1.5,"125":0,"250":-1,"500":-2,"1k":-0.5,"2k":0,"4k":1,"8k":2,"16k":0.5}});
+    if(target === "/levels" && method === "POST") return respond({ok:true});
     if(target.startsWith("/levels")) return respond({channels:[
       {id:"7",name:"SBL",db:6},{id:"8",name:"SL",db:-2.5},{id:"0",name:"FL",db:-2.5},
       {id:"1",name:"C",db:-4},{id:"2",name:"FR",db:-2.5},{id:"4",name:"SR",db:-2.5},{id:"5",name:"SBR",db:6}
@@ -153,6 +176,7 @@ if(location.protocol === "file:"){
 }
 
 const deck = document.getElementById("deck");
+deck.addEventListener("touchmove", event => event.preventDefault(), {passive:false});
 const statusEl = document.getElementById("status");
 const quick = document.getElementById("quick");
 let page = "eq";
@@ -164,6 +188,9 @@ let lastSent = null;
 let sendTimer = null;
 let masterTimer = null;
 let muted = false;
+let levelsLocked = false;
+let dragKey = null;
+const LEVEL_PAIRS = {"0":"2","2":"0","7":"5","5":"7","8":"4","4":"8"};
 
 function kind(){ return page === "levels" ? "levels" : "eq"; }
 function setStatus(text, isError){
@@ -189,8 +216,8 @@ function buildDeck(){
     track.className = "track";
     const zero = document.createElement("div");
     zero.className = "zero-line";
-    const valueLine = document.createElement("div");
-    valueLine.className = "value-line";
+    const cap = document.createElement("div");
+    cap.className = "cap";
     const slider = document.createElement("input");
     slider.type = "range";
     slider.min = range.min;
@@ -198,9 +225,8 @@ function buildDeck(){
     slider.step = "0.5";
     slider.value = currentValues[item.key] ?? 0;
     slider.dataset.band = item.key;
-    slider.addEventListener("input", onSlide);
-    slider.addEventListener("change", onSlideFinal);
-    fader.append(track, zero, valueLine, slider);
+    slider.tabIndex = -1;
+    fader.append(track, zero, slider, cap);
     const scale = document.createElement("div");
     scale.className = "scale";
     const step = range.max - range.min > 24 ? 4 : 2;
@@ -218,19 +244,29 @@ function buildDeck(){
     wrap.append(fader, scale);
     const value = document.createElement("div");
     value.className = "value";
-    value.textContent = Number(slider.value).toFixed(1) + " dB";
+    value.innerHTML = "<span class=\"db\"></span><span class=\"unit\"> dB</span>";
+    value.querySelector(".db").textContent = Number(slider.value).toFixed(1);
+    band.dataset.band = item.key;
+    band.addEventListener("pointerdown", onFaderPointerDown);
+    band.addEventListener("pointermove", onFaderPointerMove);
+    band.addEventListener("pointerup", onFaderPointerUp);
+    band.addEventListener("pointercancel", onFaderPointerUp);
     band.append(label, wrap, value);
     deck.append(band);
     zero.style.top = topPct(0) + "%";
-    valueLine.style.top = topPct(Number(slider.value)) + "%";
+    cap.style.top = topPct(Number(slider.value)) + "%";
   });
 }
 function paintSlider(slider, value){
   slider.value = value;
-  const valueLine = slider.parentElement.querySelector(".value-line");
-  if(valueLine) valueLine.style.top = topPct(value) + "%";
+  const cap = slider.parentElement.querySelector(".cap");
+  if(cap) cap.style.top = topPct(value) + "%";
   const readout = slider.parentElement.parentElement.nextSibling;
-  if(readout) readout.textContent = Number(value).toFixed(1) + " dB";
+  if(readout){
+    const db = readout.querySelector(".db");
+    if(db) db.textContent = Number(value).toFixed(1);
+    else readout.textContent = Number(value).toFixed(1) + " dB";
+  }
 }
 function showValues(values){
   Object.keys(currentValues).forEach(key => {
@@ -241,16 +277,75 @@ function showValues(values){
     if(slider) paintSlider(slider, currentValues[item.key]);
   });
 }
-function onSlide(event){
-  const key = event.target.dataset.band;
-  const value = Number(event.target.value);
+function pairedKey(key){
+  return page === "levels" && levelsLocked ? LEVEL_PAIRS[key] : null;
+}
+function applyFaderValue(key, value){
   currentValues[key] = value;
-  paintSlider(event.target, value);
+  const slider = deck.querySelector(`input[data-band="${key}"]`);
+  if(slider) paintSlider(slider, value);
+  const other = pairedKey(key);
+  if(other){
+    currentValues[other] = value;
+    const otherSlider = deck.querySelector(`input[data-band="${other}"]`);
+    if(otherSlider) paintSlider(otherSlider, value);
+  }
   clearTimeout(sendTimer);
   sendTimer = setTimeout(sendAll, 160);
 }
-function onSlideFinal(event){
+function valueFromPointer(wrap, clientY){
+  const rect = wrap.getBoundingClientRect();
+  const ratio = rect.height ? (clientY - rect.top) / rect.height : 0;
+  const raw = range.max - Math.min(1, Math.max(0, ratio)) * (range.max - range.min);
+  const stepped = Math.round(raw / 0.5) * 0.5;
+  return Math.min(range.max, Math.max(range.min, stepped));
+}
+function onFaderPointerDown(event){
+  if(event.button && event.button !== 0) return;
+  event.preventDefault();
+  const band = event.currentTarget;
+  const wrap = band.querySelector(".track-wrap");
+  try{ band.setPointerCapture(event.pointerId); }catch(error){}
+  dragKey = band.dataset.band;
+  applyFaderValue(dragKey, valueFromPointer(wrap, event.clientY));
+}
+function onFaderPointerMove(event){
+  if(!dragKey || event.currentTarget.dataset.band !== dragKey) return;
+  event.preventDefault();
+  const wrap = event.currentTarget.querySelector(".track-wrap");
+  applyFaderValue(dragKey, valueFromPointer(wrap, event.clientY));
+}
+function onFaderPointerUp(event){
+  if(!dragKey) return;
+  try{
+    if(event.currentTarget.hasPointerCapture && event.currentTarget.hasPointerCapture(event.pointerId)){
+      event.currentTarget.releasePointerCapture(event.pointerId);
+    }
+  }catch(error){}
+  dragKey = null;
   clearTimeout(sendTimer);
+  sendAll();
+}
+function syncDeckTools(){
+  const tools = document.getElementById("deckTools");
+  const lock = document.getElementById("btnLock");
+  const onLevels = page === "levels";
+  tools.classList.toggle("idle", !onLevels);
+  tools.classList.toggle("hidden", page === "settings");
+  lock.classList.toggle("on", levelsLocked);
+  lock.setAttribute("aria-pressed", levelsLocked ? "true" : "false");
+}
+function setLevelsLocked(next){
+  levelsLocked = next;
+  syncDeckTools();
+  if(!levelsLocked || page !== "levels") return;
+  [["7","5"],["8","4"],["0","2"]].forEach(([left, right]) => {
+    if(typeof currentValues[left] !== "number") return;
+    currentValues[right] = currentValues[left];
+    const slider = deck.querySelector(`input[data-band="${right}"]`);
+    if(slider) paintSlider(slider, currentValues[left]);
+  });
+  lastSent = null;
   sendAll();
 }
 function sendAll(){
@@ -288,6 +383,7 @@ async function loadPage(){
     });
   }
   buildDeck();
+  syncDeckTools();
   lastSent = JSON.stringify(currentValues);
   setStatus("Bereit.");
 }
@@ -363,6 +459,7 @@ function showSettings(show){
   document.querySelector(".presets").classList.toggle("hidden", show);
   document.getElementById("deck").classList.toggle("hidden", show);
   document.getElementById("settings").classList.toggle("hidden", !show);
+  syncDeckTools();
 }
 async function loadSettings(){
   const response = await fetch("/settings");
@@ -396,6 +493,7 @@ async function switchPage(next){
     setStatus("Seite nicht geladen.", true);
   }
 }
+document.getElementById("btnLock").addEventListener("click", () => setLevelsLocked(!levelsLocked));
 document.getElementById("btnSaveHost").addEventListener("click", async () => {
   const host = document.getElementById("receiverHost").value.trim();
   if(!host){
