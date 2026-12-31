@@ -888,6 +888,16 @@ def fader_cap():
     path = PAGE_PATH.with_name("fader-cap.png")
     return Response(path.read_bytes(), mimetype="image/png")
 
+@app.route("/favicon.ico", methods=["GET"])
+def favicon_ico():
+    path = PAGE_PATH.with_name("favicon.ico")
+    return Response(path.read_bytes(), mimetype="image/x-icon")
+
+@app.route("/favicon.png", methods=["GET"])
+def favicon_png():
+    path = PAGE_PATH.with_name("favicon.png")
+    return Response(path.read_bytes(), mimetype="image/png")
+
 
 @app.route("/presets/<kind>", methods=["GET"])
 def list_presets(kind):
