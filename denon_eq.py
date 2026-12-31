@@ -16,6 +16,7 @@ CORS(app)
 # Receiver address comes from the environment. The port default is the Denon HTTPS API.
 RECV_HOST = os.environ.get("DENON_HOST", "").strip()
 MASTER_AS_FADER = False
+UI_LANGUAGE = "de"
 RECV_PORT = int(os.environ.get("DENON_PORT", "10443"))
 LISTEN_HOST = os.environ.get("LISTEN_HOST", "0.0.0.0")
 LISTEN_PORT = int(os.environ.get("LISTEN_PORT", "80"))
@@ -61,8 +62,14 @@ def _apply_host(host: str) -> None:
     RECV_HOST = host
     RECV_BASE = f"https://{RECV_HOST}:{RECV_PORT}"
 
+def _clean_language(value) -> str | None:
+    language = str(value or "").strip().lower()
+    if language in {"de", "en"}:
+        return language
+    return None
+
 def _load_settings() -> None:
-    global MASTER_AS_FADER
+    global MASTER_AS_FADER, UI_LANGUAGE
     if not SETTINGS_PATH.is_file():
         return
     try:
@@ -75,11 +82,14 @@ def _load_settings() -> None:
     if host:
         _apply_host(host)
     MASTER_AS_FADER = bool(data.get("masterAsFader"))
+    language = _clean_language(data.get("language"))
+    if language:
+        UI_LANGUAGE = language
 
 def _save_settings() -> None:
     SETTINGS_PATH.parent.mkdir(parents=True, exist_ok=True)
     temporary = SETTINGS_PATH.with_suffix(".json.tmp")
-    payload = {"host": RECV_HOST, "masterAsFader": MASTER_AS_FADER}
+    payload = {"host": RECV_HOST, "masterAsFader": MASTER_AS_FADER, "language": UI_LANGUAGE}
     temporary.write_text(json.dumps(payload, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
     temporary.replace(SETTINGS_PATH)
 
@@ -380,7 +390,7 @@ def delete_preset(kind, name):
 
 @app.route("/settings", methods=["GET"])
 def get_settings():
-    return jsonify({"host": RECV_HOST, "masterAsFader": MASTER_AS_FADER})
+    return jsonify({"host": RECV_HOST, "masterAsFader": MASTER_AS_FADER, "language": UI_LANGUAGE})
 
 @app.route("/settings", methods=["POST"])
 def post_settings():
@@ -395,16 +405,23 @@ def post_settings():
         if not isinstance(data.get("masterAsFader"), bool):
             return jsonify({"error": "invalid master fader setting"}), 400
         master_as_fader = data["masterAsFader"]
-    if host is None and master_as_fader is None:
+    language = None
+    if "language" in data:
+        language = _clean_language(data.get("language"))
+        if language is None:
+            return jsonify({"error": "invalid language"}), 400
+    if host is None and master_as_fader is None and language is None:
         return jsonify({"error": "invalid settings"}), 400
-    global MASTER_AS_FADER
+    global MASTER_AS_FADER, UI_LANGUAGE
     with _settings_lock:
         if host is not None:
             _apply_host(host)
         if master_as_fader is not None:
             MASTER_AS_FADER = master_as_fader
+        if language is not None:
+            UI_LANGUAGE = language
         _save_settings()
-    return jsonify({"ok": True, "host": RECV_HOST, "masterAsFader": MASTER_AS_FADER})
+    return jsonify({"ok": True, "host": RECV_HOST, "masterAsFader": MASTER_AS_FADER, "language": UI_LANGUAGE})
 
 @app.route("/health", methods=["GET"])
 def health():

@@ -35,7 +35,8 @@ html,body{height:100%;margin:0;background:radial-gradient(1200px 500px at 50% -1
 .settings{margin-top:14px;min-height:470px;padding:18px;border-radius:12px;background:rgba(0,0,0,.22);border:1px solid var(--line)}
 .settings label{display:block;margin-bottom:8px;color:var(--muted);font-size:13px}
 .settings-row{display:flex;gap:8px;align-items:center}
-.settings-row input{flex:1;height:42px;padding:0 12px;border-radius:8px;border:1px solid var(--line);background:#0d0d0f;color:var(--text);font-size:16px}
+.settings-row input,.settings-select{flex:1;height:42px;padding:0 12px;border-radius:8px;border:1px solid var(--line);background:#0d0d0f;color:var(--text);font-size:16px}
+.settings-select{width:100%;max-width:280px;margin-bottom:8px}
 .settings-row button{height:42px;padding:0 16px;border-radius:8px;border:1px solid rgba(232,160,74,.45);background:rgba(232,160,74,.12);color:var(--accent-2);cursor:pointer}
 .settings-note{min-height:18px;margin-top:10px;font-size:13px;color:var(--muted)}
 .settings label.settings-toggle{display:flex;align-items:center;gap:10px;margin:18px 0 0;color:var(--text);font-size:15px;cursor:pointer}
@@ -55,7 +56,7 @@ html,body{height:100%;margin:0;background:radial-gradient(1200px 500px at 50% -1
 .lock.on{color:#1a1208;background:linear-gradient(180deg,var(--accent-2),var(--accent));border-color:transparent}
 .deck{min-height:470px;display:flex;justify-content:center;align-items:stretch;gap:6px;padding:12px 0 0;overflow:hidden;touch-action:none;user-select:none;-webkit-user-select:none}
 .band{flex:1 1 0;min-width:0;max-width:120px;display:flex;flex-direction:column;align-items:center;touch-action:none}
-.band.master-band{margin-right:8px;border-radius:12px;background:rgba(141,43,36,.24);box-shadow:inset 0 0 0 1px rgba(224,122,114,.32)}
+.band.master-band{margin-right:8px;padding:8px 4px 28px;border-radius:12px;background:rgba(141,43,36,.24);box-shadow:inset 0 0 0 1px rgba(224,122,114,.32)}
 .band.master-band .label,.band.master-band .value{color:#f0b2ac}
 .band .label{height:34px;display:flex;align-items:flex-end;justify-content:center;text-align:center;font-size:12px;line-height:1.15;color:#d9d3c8;margin-bottom:calc(var(--cap-h) / 2 + 6px);pointer-events:none}
 .band .value{margin-top:calc(var(--cap-h) / 2 + 6px);font-size:13px;color:var(--accent);font-variant-numeric:tabular-nums;white-space:nowrap;pointer-events:none}
@@ -101,25 +102,25 @@ html,body{height:100%;margin:0;background:radial-gradient(1200px 500px at 50% -1
 <div class="wrap">
   <header class="top">
     <div class="master">
-      <div class="master-copy"><span>Lautstärke</span><div id="masterValue" class="master-value">–</div></div>
-      <input id="master" type="range" min="0" max="98" step="0.5" value="0" aria-label="Lautstärke">
+      <div class="master-copy"><span data-i18n="volume">Lautstärke</span><div id="masterValue" class="master-value">–</div></div>
+      <input id="master" type="range" min="0" max="98" step="0.5" value="0" aria-label="Lautstärke" data-i18n-aria="volume">
       <button id="mute" class="mute" type="button">Mute</button>
     </div>
     <div class="modes">
       <button id="modeEq" class="mode active" type="button">EQ</button>
-      <button id="modeLevels" class="mode" type="button">Pegel</button>
+      <button id="modeLevels" class="mode" type="button" data-i18n="levels">Pegel</button>
       <button id="modeSettings" class="mode" type="button">Settings</button>
     </div>
   </header>
   <section class="presets">
     <div class="preset-row">
-      <input id="presetName" class="preset-input" type="text" placeholder="Preset-Name">
-      <button id="btnSavePreset" class="preset-btn" type="button">Speichern</button>
+      <input id="presetName" class="preset-input" type="text" placeholder="Preset-Name" data-i18n-placeholder="presetName">
+      <button id="btnSavePreset" class="preset-btn" type="button" data-i18n="save">Speichern</button>
     </div>
     <div class="preset-row">
       <select id="presetList" class="preset-select"><option value="">Preset wählen</option></select>
-      <button id="btnLoadPreset" class="preset-btn" type="button">Laden</button>
-      <button id="btnDeletePreset" class="preset-btn danger" type="button">Löschen</button>
+      <button id="btnLoadPreset" class="preset-btn" type="button" data-i18n="load">Laden</button>
+      <button id="btnDeletePreset" class="preset-btn danger" type="button" data-i18n="delete">Löschen</button>
     </div>
     <div id="presetMessage" class="preset-message"></div>
     <div id="quick" class="quick"></div>
@@ -129,18 +130,23 @@ html,body{height:100%;margin:0;background:radial-gradient(1200px 500px at 50% -1
   </div>
   <div id="deck" class="deck"></div>
   <section id="settings" class="settings hidden">
-    <label for="receiverHost">IP des Receivers</label>
+    <label for="uiLanguage" data-i18n="language">Sprache</label>
+    <select id="uiLanguage" class="settings-select">
+      <option value="de">Deutsch</option>
+      <option value="en">English</option>
+    </select>
+    <label for="receiverHost" data-i18n="receiverIp">IP des Receivers</label>
     <div class="settings-row">
       <input id="receiverHost" type="text" autocomplete="off" spellcheck="false">
-      <button id="btnSaveHost" type="button">Speichern</button>
+      <button id="btnSaveHost" type="button" data-i18n="save">Speichern</button>
     </div>
     <div id="settingsNote" class="settings-note"></div>
     <label class="settings-toggle">
       <input id="masterAsFader" type="checkbox">
-      Master volume as fader
+      <span data-i18n="masterAsFader">Master volume als Fader darstellen</span>
     </label>
   </section>
-  <div id="status" class="status">Bereit.</div>
+  <div id="status" class="status" data-i18n="ready">Bereit.</div>
 </div>
 <script>
 const EQ_BANDS = [
@@ -148,10 +154,121 @@ const EQ_BANDS = [
   {key:"500", label:"500 Hz"},{key:"1k", label:"1 kHz"},{key:"2k", label:"2 kHz"},
   {key:"4k", label:"4 kHz"},{key:"8k", label:"8 kHz"},{key:"16k", label:"16 kHz"}
 ];
+const I18N = {
+  de: {
+    title: "Denon Mischpult",
+    volume: "Lautstärke",
+    levels: "Pegel",
+    presetName: "Preset-Name",
+    save: "Speichern",
+    choosePreset: "Preset wählen",
+    load: "Laden",
+    delete: "Löschen",
+    language: "Sprache",
+    receiverIp: "IP des Receivers",
+    masterAsFader: "Master volume als Fader darstellen",
+    ready: "Bereit.",
+    volumeSendFail: "Lautstärke nicht gesendet.",
+    sendLevels: "Sende Pegel…",
+    sendEq: "Sende EQ…",
+    sent: "Gesendet.",
+    sendFail: "Senden fehlgeschlagen.",
+    readLevels: "Lese Pegel…",
+    readEq: "Lese EQ…",
+    choosePresetFirst: "Bitte ein Preset wählen.",
+    presetLoaded: "Preset „{name}“ geladen.",
+    muteSendFail: "Mute nicht gesendet.",
+    settings: "Settings.",
+    settingsLoadFail: "Settings nicht geladen.",
+    pageLoadFail: "Seite nicht geladen.",
+    enterIp: "Bitte eine IP eintragen.",
+    ipSaveFail: "IP nicht gespeichert.",
+    saved: "Gespeichert.",
+    ipSaved: "Receiver-IP gespeichert.",
+    settingSaveFail: "Einstellung nicht gespeichert.",
+    enterName: "Bitte einen Namen eingeben.",
+    presetSaveFail: "Preset nicht gespeichert.",
+    presetSaved: "Preset „{name}“ gespeichert.",
+    presetDeleteFail: "Preset nicht gelöscht.",
+    presetDeleted: "Preset „{name}“ gelöscht.",
+    volumeUnreadable: "Lautstärke nicht lesbar.",
+    presetsLoadFail: "Presets nicht geladen.",
+    pageUnreadable: "Seite nicht lesbar."
+  },
+  en: {
+    title: "Denon Mixer",
+    volume: "Volume",
+    levels: "Levels",
+    presetName: "Preset name",
+    save: "Save",
+    choosePreset: "Choose preset",
+    load: "Load",
+    delete: "Delete",
+    language: "Language",
+    receiverIp: "Receiver IP",
+    masterAsFader: "Show master volume as fader",
+    ready: "Ready.",
+    volumeSendFail: "Volume was not sent.",
+    sendLevels: "Sending levels…",
+    sendEq: "Sending EQ…",
+    sent: "Sent.",
+    sendFail: "Send failed.",
+    readLevels: "Reading levels…",
+    readEq: "Reading EQ…",
+    choosePresetFirst: "Please choose a preset.",
+    presetLoaded: "Preset “{name}” loaded.",
+    muteSendFail: "Mute was not sent.",
+    settings: "Settings.",
+    settingsLoadFail: "Settings failed to load.",
+    pageLoadFail: "Page failed to load.",
+    enterIp: "Please enter an IP address.",
+    ipSaveFail: "IP was not saved.",
+    saved: "Saved.",
+    ipSaved: "Receiver IP saved.",
+    settingSaveFail: "Setting was not saved.",
+    enterName: "Please enter a name.",
+    presetSaveFail: "Preset was not saved.",
+    presetSaved: "Preset “{name}” saved.",
+    presetDeleteFail: "Preset was not deleted.",
+    presetDeleted: "Preset “{name}” deleted.",
+    volumeUnreadable: "Volume unreadable.",
+    presetsLoadFail: "Presets failed to load.",
+    pageUnreadable: "Page unreadable."
+  }
+};
+let uiLanguage = "de";
+function t(key, vars){
+  const table = I18N[uiLanguage] || I18N.de;
+  let text = table[key] || I18N.de[key] || key;
+  if(vars){
+    Object.keys(vars).forEach(name => {
+      text = text.replace("{" + name + "}", vars[name]);
+    });
+  }
+  return text;
+}
+function applyLanguage(next){
+  uiLanguage = next === "en" ? "en" : "de";
+  document.documentElement.lang = uiLanguage;
+  document.title = t("title");
+  document.querySelectorAll("[data-i18n]").forEach(node => {
+    node.textContent = t(node.getAttribute("data-i18n"));
+  });
+  document.querySelectorAll("[data-i18n-placeholder]").forEach(node => {
+    node.setAttribute("placeholder", t(node.getAttribute("data-i18n-placeholder")));
+  });
+  document.querySelectorAll("[data-i18n-aria]").forEach(node => {
+    node.setAttribute("aria-label", t(node.getAttribute("data-i18n-aria")));
+  });
+  const languageSelect = document.getElementById("uiLanguage");
+  if(languageSelect) languageSelect.value = uiLanguage;
+  refreshPresetList();
+}
 const memoryPresets = {eq:{}, levels:{}};
 let previewVolume = {volume:40, mute:false};
 let previewHost = "192.0.2.10";
 let previewMasterAsFader = false;
+let previewLanguage = "de";
 if(location.protocol === "file:"){
   window.fetch = async (url, opts={}) => {
     const target = String(url);
@@ -168,8 +285,9 @@ if(location.protocol === "file:"){
       if(method === "POST" && body){
         if(body.host) previewHost = String(body.host).trim();
         if(typeof body.masterAsFader === "boolean") previewMasterAsFader = body.masterAsFader;
+        if(body.language === "de" || body.language === "en") previewLanguage = body.language;
       }
-      return respond({host:previewHost, masterAsFader:previewMasterAsFader});
+      return respond({host:previewHost, masterAsFader:previewMasterAsFader, language:previewLanguage});
     }
     if(target.startsWith("/volume")){
       if(method === "POST" && body) Object.assign(previewVolume, body);
@@ -368,7 +486,7 @@ function applyMasterVolume(value, send){
   clearTimeout(masterTimer);
   masterTimer = setTimeout(() => {
     fetch("/volume", {method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify({volume:value})})
-      .catch(() => setStatus("Lautstärke nicht gesendet.", true));
+      .catch(() => setStatus(t("volumeSendFail"), true));
   }, 160);
 }
 function applyFaderValue(key, value){
@@ -423,7 +541,7 @@ function onFaderPointerUp(event){
   if(finished === "master"){
     clearTimeout(masterTimer);
     fetch("/volume", {method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify({volume:masterVolume})})
-      .catch(() => setStatus("Lautstärke nicht gesendet.", true));
+      .catch(() => setStatus(t("volumeSendFail"), true));
     return;
   }
   clearTimeout(sendTimer);
@@ -456,16 +574,16 @@ function sendAll(){
   if(snapshot === lastSent) return;
   lastSent = snapshot;
   const url = page === "levels" ? "/levels" : "/set_eq";
-  setStatus(page === "levels" ? "Sende Pegel…" : "Sende EQ…");
+  setStatus(page === "levels" ? t("sendLevels") : t("sendEq"));
   fetch(url, {method:"POST", headers:{"Content-Type":"application/json"}, body:snapshot})
     .then(async response => {
       if(!response.ok) throw new Error("HTTP " + response.status);
-      setStatus("Gesendet.");
+      setStatus(t("sent"));
     })
-    .catch(() => setStatus("Senden fehlgeschlagen.", true));
+    .catch(() => setStatus(t("sendFail"), true));
 }
 async function loadPage(){
-  setStatus(page === "levels" ? "Lese Pegel…" : "Lese EQ…");
+  setStatus(page === "levels" ? t("readLevels") : t("readEq"));
   const response = await fetch(page === "levels" ? "/levels" : "/eq");
   if(!response.ok) throw new Error("HTTP " + response.status);
   const data = await response.json();
@@ -488,12 +606,12 @@ async function loadPage(){
   buildDeck();
   syncDeckTools();
   lastSent = JSON.stringify(currentValues);
-  setStatus("Bereit.");
+  setStatus(t("ready"));
 }
 function refreshPresetList(){
   const select = document.getElementById("presetList");
   const current = select.value;
-  select.innerHTML = '<option value="">Preset wählen</option>';
+  select.innerHTML = '<option value="">' + t("choosePreset") + '</option>';
   Object.keys(presets).sort().forEach(name => {
     const option = document.createElement("option");
     option.value = name;
@@ -522,7 +640,7 @@ function setPresetMessage(text){
 }
 async function applyPreset(name){
   if(!presets[name]){
-    setPresetMessage("Bitte ein Preset wählen.");
+    setPresetMessage(t("choosePresetFirst"));
     return;
   }
   showValues(presets[name]);
@@ -530,7 +648,7 @@ async function applyPreset(name){
   document.getElementById("presetList").value = name;
   lastSent = null;
   sendAll();
-  setPresetMessage("Preset „" + name + "“ geladen.");
+  setPresetMessage(t("presetLoaded", {name}));
 }
 async function loadVolume(){
   const response = await fetch("/volume");
@@ -547,7 +665,7 @@ document.getElementById("mute").addEventListener("click", () => {
   muted = !muted;
   document.getElementById("mute").classList.toggle("on", muted);
   fetch("/volume", {method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify({mute:muted})})
-    .catch(() => setStatus("Mute nicht gesendet.", true));
+    .catch(() => setStatus(t("muteSendFail"), true));
 });
 document.getElementById("modeEq").addEventListener("click", () => switchPage("eq"));
 document.getElementById("modeLevels").addEventListener("click", () => switchPage("levels"));
@@ -565,6 +683,7 @@ async function loadSettings(){
   document.getElementById("receiverHost").value = data.host || "";
   masterAsFader = !!data.masterAsFader;
   document.getElementById("masterAsFader").checked = masterAsFader;
+  applyLanguage(data.language || "de");
   document.getElementById("settingsNote").textContent = "";
 }
 async function switchPage(next){
@@ -578,9 +697,9 @@ async function switchPage(next){
     showSettings(true);
     try{
       await loadSettings();
-      setStatus("Settings.");
+      setStatus(t("settings"));
     }catch(error){
-      setStatus("Settings nicht geladen.", true);
+      setStatus(t("settingsLoadFail"), true);
     }
     return;
   }
@@ -589,14 +708,14 @@ async function switchPage(next){
     await loadPresets();
     await loadPage();
   }catch(error){
-    setStatus("Seite nicht geladen.", true);
+    setStatus(t("pageLoadFail"), true);
   }
 }
 document.getElementById("btnLock").addEventListener("click", () => setLevelsLocked(!levelsLocked));
 document.getElementById("btnSaveHost").addEventListener("click", async () => {
   const host = document.getElementById("receiverHost").value.trim();
   if(!host){
-    document.getElementById("settingsNote").textContent = "Bitte eine IP eintragen.";
+    document.getElementById("settingsNote").textContent = t("enterIp");
     return;
   }
   const response = await fetch("/settings", {
@@ -605,13 +724,31 @@ document.getElementById("btnSaveHost").addEventListener("click", async () => {
     body:JSON.stringify({host})
   });
   if(!response.ok){
-    document.getElementById("settingsNote").textContent = "IP nicht gespeichert.";
+    document.getElementById("settingsNote").textContent = t("ipSaveFail");
     return;
   }
   const data = await response.json();
   document.getElementById("receiverHost").value = data.host || host;
-  document.getElementById("settingsNote").textContent = "Gespeichert.";
-  setStatus("Receiver-IP gespeichert.");
+  document.getElementById("settingsNote").textContent = t("saved");
+  setStatus(t("ipSaved"));
+});
+document.getElementById("uiLanguage").addEventListener("change", async event => {
+  const previous = uiLanguage;
+  const language = event.target.value === "en" ? "en" : "de";
+  applyLanguage(language);
+  const response = await fetch("/settings", {
+    method:"POST",
+    headers:{"Content-Type":"application/json"},
+    body:JSON.stringify({language})
+  });
+  if(!response.ok){
+    applyLanguage(previous);
+    document.getElementById("settingsNote").textContent = t("settingSaveFail");
+    return;
+  }
+  const data = await response.json();
+  applyLanguage(data.language || language);
+  document.getElementById("settingsNote").textContent = t("saved");
 });
 document.getElementById("masterAsFader").addEventListener("change", async event => {
   const enabled = event.target.checked;
@@ -622,45 +759,46 @@ document.getElementById("masterAsFader").addEventListener("change", async event 
   });
   if(!response.ok){
     event.target.checked = masterAsFader;
-    document.getElementById("settingsNote").textContent = "Einstellung nicht gespeichert.";
+    document.getElementById("settingsNote").textContent = t("settingSaveFail");
     return;
   }
   const data = await response.json();
   masterAsFader = !!data.masterAsFader;
   event.target.checked = masterAsFader;
-  document.getElementById("settingsNote").textContent = "Gespeichert.";
+  document.getElementById("settingsNote").textContent = t("saved");
 });
 document.getElementById("btnSavePreset").addEventListener("click", async () => {
   const name = document.getElementById("presetName").value.trim();
-  if(!name){ setPresetMessage("Bitte einen Namen eingeben."); return; }
+  if(!name){ setPresetMessage(t("enterName")); return; }
   const response = await fetch("/presets/" + kind() + "/" + encodeURIComponent(name), {
     method:"PUT", headers:{"Content-Type":"application/json"}, body:JSON.stringify(currentValues)
   });
-  if(!response.ok){ setPresetMessage("Preset nicht gespeichert."); return; }
+  if(!response.ok){ setPresetMessage(t("presetSaveFail")); return; }
   presets[name] = {...currentValues};
   refreshPresetList();
   document.getElementById("presetList").value = name;
-  setPresetMessage("Preset „" + name + "“ gespeichert.");
+  setPresetMessage(t("presetSaved", {name}));
 });
 document.getElementById("btnLoadPreset").addEventListener("click", () => applyPreset(document.getElementById("presetList").value));
 document.getElementById("btnDeletePreset").addEventListener("click", async () => {
   const name = document.getElementById("presetList").value;
-  if(!name || !presets[name]){ setPresetMessage("Bitte ein Preset wählen."); return; }
+  if(!name || !presets[name]){ setPresetMessage(t("choosePresetFirst")); return; }
   const response = await fetch("/presets/" + kind() + "/" + encodeURIComponent(name), {method:"DELETE"});
-  if(!response.ok){ setPresetMessage("Preset nicht gelöscht."); return; }
+  if(!response.ok){ setPresetMessage(t("presetDeleteFail")); return; }
   delete presets[name];
   refreshPresetList();
   if(document.getElementById("presetName").value.trim() === name){
     document.getElementById("presetName").value = "";
   }
-  setPresetMessage("Preset „" + name + "“ gelöscht.");
+  setPresetMessage(t("presetDeleted", {name}));
 });
 
 (async () => {
   try{ await loadSettings(); }catch(error){}
-  loadVolume().catch(() => setStatus("Lautstärke nicht lesbar.", true));
-  loadPresets().catch(() => setPresetMessage("Presets nicht geladen."));
-  loadPage().catch(() => setStatus("Pegel nicht lesbar.", true));
+  applyLanguage(uiLanguage);
+  loadVolume().catch(() => setStatus(t("volumeUnreadable"), true));
+  loadPresets().catch(() => setPresetMessage(t("presetsLoadFail")));
+  loadPage().catch(() => setStatus(t("pageUnreadable"), true));
 })();
 </script>
 </body>
