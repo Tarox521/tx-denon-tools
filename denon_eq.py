@@ -47,6 +47,80 @@ SPEAKER_NAMES = {
     "5": "SBR",
 }
 SPEAKER_ORDER = ("7", "8", "0", "1", "2", "4", "5")
+# Distance indexes follow the receiver speaker-distance page, not the levels page.
+DISTANCE_NAMES = {
+    "0": "FL",
+    "1": "FR",
+    "2": "C",
+    "3": "SW",
+    "4": "SW2",
+    "5": "SW3",
+    "6": "SW4",
+    "7": "SL",
+    "8": "SR",
+    "9": "SBL",
+    "10": "SBR",
+    "11": "SB",
+    "12": "FWL",
+    "13": "FWR",
+    "14": "FHL",
+    "15": "FHR",
+    "16": "FDL",
+    "17": "FDR",
+    "18": "TFL",
+    "19": "TFR",
+    "20": "TML",
+    "21": "TMR",
+    "22": "SDL",
+    "23": "SDR",
+    "24": "TRL",
+    "25": "TRR",
+    "26": "SHL",
+    "27": "SHR",
+    "28": "RHL",
+    "29": "RHR",
+    "30": "BDL",
+    "31": "BDR",
+    "32": "CH",
+    "33": "TS",
+}
+DISTANCE_LABEL_ORDER = ("SBL", "SL", "FL", "C", "FR", "SR", "SBR", "SW", "SW2", "SW3", "SW4")
+TELNET_DISTANCE_IDS = {
+    "FL": "0",
+    "FR": "1",
+    "C": "2",
+    "SW": "3",
+    "SW2": "4",
+    "SW3": "5",
+    "SW4": "6",
+    "SL": "7",
+    "SR": "8",
+    "SBL": "9",
+    "SBR": "10",
+    "SB": "11",
+    "FWL": "12",
+    "FWR": "13",
+    "FHL": "14",
+    "FHR": "15",
+    "FDL": "16",
+    "FDR": "17",
+    "TFL": "18",
+    "TFR": "19",
+    "TML": "20",
+    "TMR": "21",
+    "SDL": "22",
+    "SDR": "23",
+    "TRL": "24",
+    "TRR": "25",
+    "SHL": "26",
+    "SHR": "27",
+    "RHL": "28",
+    "RHR": "29",
+    "BDL": "30",
+    "BDR": "31",
+    "CH": "32",
+    "TS": "33",
+}
 PAGE_PATH = Path(__file__).with_name("web") / "index.html"
 _preset_lock = threading.Lock()
 _settings_lock = threading.Lock()
@@ -174,6 +248,134 @@ def write_levels(values):
         raw = int(round(float(db) * 10))
         speakers.append(f'<Speaker index="{int(key)}">{raw}</Speaker>')
     receiver_request("/ajax/speakers/set_config", {"type": 5, "data": "<List>" + "".join(speakers) + "</List>"})
+
+def _distance_ratio(root) -> float:
+    try:
+        ratio = float((root.findtext("M2FConvertRatio") or "3000").strip()) / 1000.0
+    except (TypeError, ValueError):
+        ratio = 3.0
+    return ratio if ratio > 0 else 3.0
+
+def _distance_unit_info(unit_code: str, ratio: float) -> dict:
+    if unit_code == "2":
+        return {
+            "unit": "ft",
+            "min": 0.0,
+            "max": 59.1 if abs(ratio - 3.048) < 0.0001 else 60.0,
+            "step": 0.1,
+            "decimals": 1,
+        }
+    if unit_code == "3":
+        return {"unit": "ms", "min": 0.0, "max": 50.0, "step": 0.1, "decimals": 1}
+    return {"unit": "m", "min": 0.0, "max": 18.0, "step": 0.01, "decimals": 2}
+
+def _raw_to_display(raw: int, unit_code: str, ratio: float) -> float:
+    if unit_code == "2":
+        if abs(ratio - 3.048) < 0.0001:
+            return round(raw / (10.0 * ratio), 1)
+        remainder = int(raw % ratio) if ratio else 0
+        meters_part = raw - remainder if remainder in {1, 2} else raw
+        feet = meters_part / (10.0 * ratio)
+        return int(feet * 10.0) / 10.0
+    if unit_code == "3":
+        return raw / 10.0
+    return raw / 100.0
+
+def _display_to_raw(value: float, unit_code: str, ratio: float) -> int:
+    if unit_code == "2":
+        meters = float(f"{(float(value) / 10.0 * ratio):.2f}")
+        raw = int(round(meters * 100.0))
+        return min(raw, 1800)
+    if unit_code == "3":
+        return int(round(float(value) * 10.0))
+    return int(round(float(value) * 100.0))
+
+def _sort_distance_channels(channels):
+    order = {label: position for position, label in enumerate(DISTANCE_LABEL_ORDER)}
+    channels.sort(key=lambda channel: (order.get(channel["name"], len(DISTANCE_LABEL_ORDER)), int(channel["id"])))
+    return channels
+
+def _distance_payload(channels, unit_code: str, ratio: float) -> dict:
+    info = _distance_unit_info(unit_code, ratio)
+    info["channels"] = _sort_distance_channels(channels)
+    return info
+
+def _read_distances_ajax():
+    root = ET.fromstring(receiver_request("/ajax/speakers/get_config", {"type": 4}))
+    unit_code = (root.findtext("Unit") or "1").strip() or "1"
+    ratio = _distance_ratio(root)
+    channels = []
+    for node in root.iter("Speaker"):
+        index = node.attrib.get("index")
+        raw = (node.text or "").strip()
+        if index is None or raw == "" or node.attrib.get("display") == "1":
+            continue
+        speaker_id = str(int(index))
+        channels.append({
+            "id": speaker_id,
+            "name": DISTANCE_NAMES.get(speaker_id, f"Kanal {int(index)}"),
+            "value": _raw_to_display(int(raw), unit_code, ratio),
+        })
+    if not channels:
+        raise ValueError("distance response has no speaker values")
+    return _distance_payload(channels, unit_code, ratio)
+
+def _telnet_distance_configured(telnet, speaker_name: str) -> bool:
+    config = telnet.get("config") or {}
+    spec = next((item for item in SPEAKER_LAYOUT if item["telnet"] == speaker_name or item["id"] == speaker_name), None)
+    if spec is None:
+        if speaker_name == "SB":
+            size = (config.get("SBK") or "").upper()
+            return bool(size) and size not in {"NON", "NO"}
+        if speaker_name in {"SW2", "SW3", "SW4"}:
+            size = (config.get("SWF") or "").upper()
+            return size in {"2SP"} or (speaker_name == "SW2" and size in {"YES", "1SP", "2SP"})
+        return False
+    size = (config.get(spec["config"]) or "").upper()
+    if spec["id"] == "SW":
+        return size in {"YES", "1SP", "2SP"}
+    if spec["config"] == "SBK":
+        return bool(size) and size not in {"NON", "NO"}
+    return bool(size) and size not in {"NON", "NO"}
+
+def _read_distances_telnet():
+    telnet = _telnet_map(_telnet_lines(("SSSDE ?", "SSSPC ?", "SSSDESTP ?")))
+    distances = telnet.get("distances") or {}
+    channels = []
+    for name, raw in distances.items():
+        speaker_id = TELNET_DISTANCE_IDS.get(name)
+        meters = _distance_m(raw)
+        if speaker_id is None or meters is None:
+            continue
+        if not _telnet_distance_configured(telnet, name):
+            continue
+        channels.append({
+            "id": speaker_id,
+            "name": DISTANCE_NAMES.get(speaker_id, name),
+            "value": meters,
+        })
+    if not channels:
+        raise ValueError("telnet distance response has no speaker values")
+    return _distance_payload(channels, "1", 3.0)
+
+def read_distances():
+    try:
+        return _read_distances_ajax()
+    except Exception:
+        return _read_distances_telnet()
+
+def write_distances(values):
+    root = ET.fromstring(receiver_request("/ajax/speakers/get_config", {"type": 4}))
+    unit_code = (root.findtext("Unit") or "1").strip() or "1"
+    ratio = _distance_ratio(root)
+    speakers = []
+    for key, value in values.items():
+        raw = _display_to_raw(value, unit_code, ratio)
+        speakers.append(f'<Speaker index="{int(key)}" display="3">{raw}</Speaker>')
+    payload = "<Distances><List>" + "".join(speakers) + "</List></Distances>"
+    query = {"type": 4, "data": payload, "_": str(int(time.time() * 1000))}
+    response = requests.get(f"{RECV_BASE}/ajax/speakers/set_config", params=query, timeout=20, verify=False)
+    response.raise_for_status()
 
 def read_volume():
     root = ET.fromstring(receiver_request("/ajax/control/get_config", {"type": 1}))
@@ -760,6 +962,27 @@ def post_levels():
         return jsonify({"error": "receiver unreachable"}), 502
     return jsonify({"ok": True})
 
+@app.route("/distances", methods=["GET"])
+def get_distances():
+    if not RECV_HOST:
+        return jsonify({"error": "receiver not configured"}), 503
+    try:
+        payload = read_distances()
+    except Exception:
+        return jsonify({"error": "receiver unreachable"}), 502
+    return jsonify(payload)
+
+@app.route("/distances", methods=["POST"])
+def post_distances():
+    cleaned = _clean_distances(request.get_json(silent=True))
+    if cleaned is None:
+        return jsonify({"error": "invalid distances"}), 400
+    try:
+        write_distances(cleaned)
+    except Exception:
+        return jsonify({"error": "receiver unreachable"}), 502
+    return jsonify({"ok": True})
+
 @app.route("/decoder", methods=["GET"])
 def get_decoder():
     if not RECV_HOST:
@@ -854,6 +1077,24 @@ def _clean_levels(data) -> dict | None:
         if number < -12.0 or number > 12.0:
             return None
         cleaned[str(int(key))] = number
+    return cleaned
+
+
+def _clean_distances(data) -> dict | None:
+    if not isinstance(data, dict) or not data:
+        return None
+    cleaned = {}
+    for key, value in data.items():
+        speaker_id = str(key)
+        if not speaker_id.isdigit() or speaker_id not in DISTANCE_NAMES:
+            return None
+        try:
+            number = float(value)
+        except (TypeError, ValueError):
+            return None
+        if number < 0.0 or number > 60.0:
+            return None
+        cleaned[str(int(speaker_id))] = number
     return cleaned
 
 

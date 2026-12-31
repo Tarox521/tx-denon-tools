@@ -1,8 +1,30 @@
 # TX Denon Tools
 
-Web mixer for the Denon graphic EQ. A small Flask app sends the band values to the receiver's own HTTPS API and serves the fader UI on port 80, so the browser needs no port in the address.
+Web mixer for a Denon receiver. A small Flask app talks to the receiver's own HTTPS API and serves the fader UI on port 80, so the browser needs no port in the address.
 
-Named presets are stored on the server in `/var/lib/tx-denon-tools/presets.json`, so every browser sees the same list. The last fader positions stay in that browser. The Settings page shows the current receiver address and stores a change in `/var/lib/tx-denon-tools/settings.json`. The same file can keep Master volume als Fader darstellen, which adds a left-hand volume fader on the EQ and level pages, and the UI language, German or English. The Decoder page shows the live input signal, sound mode, video path, and a speaker map that lights the channels currently being driven.
+The mixer has pages for graphic EQ, speaker levels, Abstände/Distances, Decoder, and Settings. Master volume and mute sit in the header on every page. EQ covers nine bands from 63 Hz through 16 kHz, -20 dB to +6 dB. Speaker levels cover the configured channels from -12 dB to +12 dB.
+
+![EQ mixer](docs/screenshots/mixer-eq.png)
+
+On the level page, L/R lock copies each left channel onto its matching right channel: FL with FR, SL with SR, and SBL with SBR.
+
+![Speaker levels with L/R lock](docs/screenshots/mixer-levels.png)
+
+The Abstände/Distances page shows the speaker distances for the configured channels and writes changed values back to the receiver.
+
+Named presets are stored on the server in `/var/lib/tx-denon-tools/presets.json`, so every browser sees the same list. EQ and levels keep separate preset lists. Quick select buttons under the preset list load a saved preset in one click.
+
+The Settings page shows the current receiver address and stores a change in `/var/lib/tx-denon-tools/settings.json`. The same file keeps Master volume als Fader darstellen, which adds a left-hand volume fader on the EQ and level pages, and the UI language, German or English.
+
+![Optional master volume fader](docs/screenshots/mixer-master-fader.png)
+
+![Settings](docs/screenshots/mixer-settings.png)
+
+The Decoder page shows the live input signal, sound mode, video path, and a speaker map that lights the channels currently being driven.
+
+![Decoder page](docs/screenshots/mixer-decoder.png)
+
+The pages render even when the receiver is off. The fader banks and the decoder layout appear first. When the receiver is unreachable the page keeps retrying, and it reloads the values when the receiver comes back.
 
 `POST /set_eq` turns the nine bands (63 Hz through 16 kHz, -20 dB to +6 dB) into Denon raw values (dB times 10) and calls `/ajax/audio/set_config?type=10`. The receiver certificate is not verified.
 
