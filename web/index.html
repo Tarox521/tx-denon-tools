@@ -38,6 +38,8 @@ html,body{height:100%;margin:0;background:radial-gradient(1200px 500px at 50% -1
 .settings-row input{flex:1;height:42px;padding:0 12px;border-radius:8px;border:1px solid var(--line);background:#0d0d0f;color:var(--text);font-size:16px}
 .settings-row button{height:42px;padding:0 16px;border-radius:8px;border:1px solid rgba(232,160,74,.45);background:rgba(232,160,74,.12);color:var(--accent-2);cursor:pointer}
 .settings-note{min-height:18px;margin-top:10px;font-size:13px;color:var(--muted)}
+.settings label.settings-toggle{display:flex;align-items:center;gap:10px;margin:18px 0 0;color:var(--text);font-size:15px;cursor:pointer}
+.settings-toggle input{width:18px;height:18px;accent-color:var(--accent)}
 .mode.active{color:#1a1208;background:linear-gradient(180deg,var(--accent-2),var(--accent));border-color:transparent}
 .presets{margin-top:14px;padding:12px;border-radius:12px;background:rgba(0,0,0,.22);border:1px solid var(--line);min-height:148px}
 .preset-row{display:flex;gap:8px;align-items:center;margin-bottom:8px}
@@ -53,6 +55,8 @@ html,body{height:100%;margin:0;background:radial-gradient(1200px 500px at 50% -1
 .lock.on{color:#1a1208;background:linear-gradient(180deg,var(--accent-2),var(--accent));border-color:transparent}
 .deck{min-height:470px;display:flex;justify-content:center;align-items:stretch;gap:6px;padding:12px 0 0;overflow:hidden;touch-action:none;user-select:none;-webkit-user-select:none}
 .band{flex:1 1 0;min-width:0;max-width:120px;display:flex;flex-direction:column;align-items:center;touch-action:none}
+.band.master-band{margin-right:8px;border-radius:12px;background:rgba(141,43,36,.24);box-shadow:inset 0 0 0 1px rgba(224,122,114,.32)}
+.band.master-band .label,.band.master-band .value{color:#f0b2ac}
 .band .label{height:34px;display:flex;align-items:flex-end;justify-content:center;text-align:center;font-size:12px;line-height:1.15;color:#d9d3c8;margin-bottom:calc(var(--cap-h) / 2 + 6px);pointer-events:none}
 .band .value{margin-top:calc(var(--cap-h) / 2 + 6px);font-size:13px;color:var(--accent);font-variant-numeric:tabular-nums;white-space:nowrap;pointer-events:none}
 .track-wrap{position:relative;width:100%;height:var(--track-h);display:flex;justify-content:center;touch-action:none;cursor:pointer}
@@ -82,6 +86,7 @@ html,body{height:100%;margin:0;background:radial-gradient(1200px 500px at 50% -1
   .modes{justify-content:stretch}
   .mode{flex:1;min-width:0}
   .deck{min-height:0;gap:2px;padding:8px 0 0}
+  .band.master-band{margin-right:4px}
   .band .label{height:28px;font-size:10px}
   .band .value{font-size:11px}
   .band .unit{display:none}
@@ -130,6 +135,10 @@ html,body{height:100%;margin:0;background:radial-gradient(1200px 500px at 50% -1
       <button id="btnSaveHost" type="button">Speichern</button>
     </div>
     <div id="settingsNote" class="settings-note"></div>
+    <label class="settings-toggle">
+      <input id="masterAsFader" type="checkbox">
+      Master volume as fader
+    </label>
   </section>
   <div id="status" class="status">Bereit.</div>
 </div>
@@ -142,6 +151,7 @@ const EQ_BANDS = [
 const memoryPresets = {eq:{}, levels:{}};
 let previewVolume = {volume:40, mute:false};
 let previewHost = "192.0.2.10";
+let previewMasterAsFader = false;
 if(location.protocol === "file:"){
   window.fetch = async (url, opts={}) => {
     const target = String(url);
@@ -155,8 +165,11 @@ if(location.protocol === "file:"){
       {id:"1",name:"C",db:-4},{id:"2",name:"FR",db:-2.5},{id:"4",name:"SR",db:-2.5},{id:"5",name:"SBR",db:6}
     ], min:-12, max:12, step:0.5});
     if(target.startsWith("/settings")){
-      if(method === "POST" && body && body.host) previewHost = String(body.host).trim();
-      return respond({host:previewHost});
+      if(method === "POST" && body){
+        if(body.host) previewHost = String(body.host).trim();
+        if(typeof body.masterAsFader === "boolean") previewMasterAsFader = body.masterAsFader;
+      }
+      return respond({host:previewHost, masterAsFader:previewMasterAsFader});
     }
     if(target.startsWith("/volume")){
       if(method === "POST" && body) Object.assign(previewVolume, body);
@@ -190,18 +203,74 @@ let masterTimer = null;
 let muted = false;
 let levelsLocked = false;
 let dragKey = null;
+let masterAsFader = false;
+let masterVolume = 0;
 const LEVEL_PAIRS = {"0":"2","2":"0","7":"5","5":"7","8":"4","4":"8"};
+const MASTER_RANGE = {min:0, max:98};
 
 function kind(){ return page === "levels" ? "levels" : "eq"; }
 function setStatus(text, isError){
   statusEl.textContent = text;
   statusEl.classList.toggle("err", !!isError);
 }
-function topPct(value){
-  return (range.max - value) / (range.max - range.min) * 100;
+function topPct(value, span){
+  const used = span || range;
+  return (used.max - value) / (used.max - used.min) * 100;
+}
+function buildMasterFader(){
+  const band = document.createElement("div");
+  band.className = "band master-band";
+  band.dataset.band = "master";
+  const label = document.createElement("div");
+  label.className = "label";
+  label.textContent = "Master";
+  const wrap = document.createElement("div");
+  wrap.className = "track-wrap";
+  const fader = document.createElement("div");
+  fader.className = "fader";
+  const track = document.createElement("div");
+  track.className = "track";
+  const cap = document.createElement("div");
+  cap.className = "cap";
+  const slider = document.createElement("input");
+  slider.type = "range";
+  slider.id = "masterFader";
+  slider.min = MASTER_RANGE.min;
+  slider.max = MASTER_RANGE.max;
+  slider.step = "0.5";
+  slider.value = masterVolume;
+  slider.dataset.band = "master";
+  slider.tabIndex = -1;
+  fader.append(track, slider, cap);
+  const scale = document.createElement("div");
+  scale.className = "scale";
+  [98, 80, 60, 40, 20, 0].forEach(mark => {
+    const row = document.createElement("div");
+    row.className = "scale-row";
+    row.style.top = topPct(mark, MASTER_RANGE) + "%";
+    const tick = document.createElement("div");
+    tick.className = "scale-tick";
+    const text = document.createElement("span");
+    text.textContent = mark;
+    row.append(tick, text);
+    scale.append(row);
+  });
+  wrap.append(fader, scale);
+  const value = document.createElement("div");
+  value.className = "value";
+  value.innerHTML = "<span class=\"db\"></span>";
+  value.querySelector(".db").textContent = Number(masterVolume).toFixed(1);
+  band.addEventListener("pointerdown", onFaderPointerDown);
+  band.addEventListener("pointermove", onFaderPointerMove);
+  band.addEventListener("pointerup", onFaderPointerUp);
+  band.addEventListener("pointercancel", onFaderPointerUp);
+  band.append(label, wrap, value);
+  cap.style.top = topPct(Number(masterVolume), MASTER_RANGE) + "%";
+  return band;
 }
 function buildDeck(){
   deck.innerHTML = "";
+  if(masterAsFader) deck.append(buildMasterFader());
   items.forEach(item => {
     const band = document.createElement("div");
     band.className = "band";
@@ -280,7 +349,33 @@ function showValues(values){
 function pairedKey(key){
   return page === "levels" && levelsLocked ? LEVEL_PAIRS[key] : null;
 }
+function paintMasterFader(value){
+  const slider = document.getElementById("masterFader");
+  if(!slider) return;
+  slider.value = value;
+  const cap = slider.parentElement.querySelector(".cap");
+  if(cap) cap.style.top = topPct(value, MASTER_RANGE) + "%";
+  const readout = slider.closest(".band").querySelector(".value .db");
+  if(readout) readout.textContent = Number(value).toFixed(1);
+}
+function applyMasterVolume(value, send){
+  masterVolume = value;
+  const slider = document.getElementById("master");
+  slider.value = value;
+  document.getElementById("masterValue").textContent = Number(value).toFixed(1);
+  paintMasterFader(value);
+  if(!send) return;
+  clearTimeout(masterTimer);
+  masterTimer = setTimeout(() => {
+    fetch("/volume", {method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify({volume:value})})
+      .catch(() => setStatus("Lautstärke nicht gesendet.", true));
+  }, 160);
+}
 function applyFaderValue(key, value){
+  if(key === "master"){
+    applyMasterVolume(value, true);
+    return;
+  }
   currentValues[key] = value;
   const slider = deck.querySelector(`input[data-band="${key}"]`);
   if(slider) paintSlider(slider, value);
@@ -293,12 +388,13 @@ function applyFaderValue(key, value){
   clearTimeout(sendTimer);
   sendTimer = setTimeout(sendAll, 160);
 }
-function valueFromPointer(wrap, clientY){
+function valueFromPointer(wrap, clientY, span){
+  const used = span || range;
   const rect = wrap.getBoundingClientRect();
   const ratio = rect.height ? (clientY - rect.top) / rect.height : 0;
-  const raw = range.max - Math.min(1, Math.max(0, ratio)) * (range.max - range.min);
+  const raw = used.max - Math.min(1, Math.max(0, ratio)) * (used.max - used.min);
   const stepped = Math.round(raw / 0.5) * 0.5;
-  return Math.min(range.max, Math.max(range.min, stepped));
+  return Math.min(used.max, Math.max(used.min, stepped));
 }
 function onFaderPointerDown(event){
   if(event.button && event.button !== 0) return;
@@ -307,13 +403,13 @@ function onFaderPointerDown(event){
   const wrap = band.querySelector(".track-wrap");
   try{ band.setPointerCapture(event.pointerId); }catch(error){}
   dragKey = band.dataset.band;
-  applyFaderValue(dragKey, valueFromPointer(wrap, event.clientY));
+  applyFaderValue(dragKey, valueFromPointer(wrap, event.clientY, dragKey === "master" ? MASTER_RANGE : range));
 }
 function onFaderPointerMove(event){
   if(!dragKey || event.currentTarget.dataset.band !== dragKey) return;
   event.preventDefault();
   const wrap = event.currentTarget.querySelector(".track-wrap");
-  applyFaderValue(dragKey, valueFromPointer(wrap, event.clientY));
+  applyFaderValue(dragKey, valueFromPointer(wrap, event.clientY, dragKey === "master" ? MASTER_RANGE : range));
 }
 function onFaderPointerUp(event){
   if(!dragKey) return;
@@ -322,7 +418,14 @@ function onFaderPointerUp(event){
       event.currentTarget.releasePointerCapture(event.pointerId);
     }
   }catch(error){}
+  const finished = dragKey;
   dragKey = null;
+  if(finished === "master"){
+    clearTimeout(masterTimer);
+    fetch("/volume", {method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify({volume:masterVolume})})
+      .catch(() => setStatus("Lautstärke nicht gesendet.", true));
+    return;
+  }
   clearTimeout(sendTimer);
   sendAll();
 }
@@ -433,20 +536,12 @@ async function loadVolume(){
   const response = await fetch("/volume");
   if(!response.ok) throw new Error("HTTP " + response.status);
   const data = await response.json();
-  const slider = document.getElementById("master");
-  slider.value = data.volume;
-  document.getElementById("masterValue").textContent = Number(data.volume).toFixed(1);
+  applyMasterVolume(Number(data.volume), false);
   muted = !!data.mute;
   document.getElementById("mute").classList.toggle("on", muted);
 }
 document.getElementById("master").addEventListener("input", event => {
-  const value = Number(event.target.value);
-  document.getElementById("masterValue").textContent = value.toFixed(1);
-  clearTimeout(masterTimer);
-  masterTimer = setTimeout(() => {
-    fetch("/volume", {method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify({volume:value})})
-      .catch(() => setStatus("Lautstärke nicht gesendet.", true));
-  }, 160);
+  applyMasterVolume(Number(event.target.value), true);
 });
 document.getElementById("mute").addEventListener("click", () => {
   muted = !muted;
@@ -468,6 +563,8 @@ async function loadSettings(){
   if(!response.ok) throw new Error("HTTP " + response.status);
   const data = await response.json();
   document.getElementById("receiverHost").value = data.host || "";
+  masterAsFader = !!data.masterAsFader;
+  document.getElementById("masterAsFader").checked = masterAsFader;
   document.getElementById("settingsNote").textContent = "";
 }
 async function switchPage(next){
@@ -516,6 +613,23 @@ document.getElementById("btnSaveHost").addEventListener("click", async () => {
   document.getElementById("settingsNote").textContent = "Gespeichert.";
   setStatus("Receiver-IP gespeichert.");
 });
+document.getElementById("masterAsFader").addEventListener("change", async event => {
+  const enabled = event.target.checked;
+  const response = await fetch("/settings", {
+    method:"POST",
+    headers:{"Content-Type":"application/json"},
+    body:JSON.stringify({masterAsFader:enabled})
+  });
+  if(!response.ok){
+    event.target.checked = masterAsFader;
+    document.getElementById("settingsNote").textContent = "Einstellung nicht gespeichert.";
+    return;
+  }
+  const data = await response.json();
+  masterAsFader = !!data.masterAsFader;
+  event.target.checked = masterAsFader;
+  document.getElementById("settingsNote").textContent = "Gespeichert.";
+});
 document.getElementById("btnSavePreset").addEventListener("click", async () => {
   const name = document.getElementById("presetName").value.trim();
   if(!name){ setPresetMessage("Bitte einen Namen eingeben."); return; }
@@ -542,9 +656,12 @@ document.getElementById("btnDeletePreset").addEventListener("click", async () =>
   setPresetMessage("Preset „" + name + "“ gelöscht.");
 });
 
-loadVolume().catch(() => setStatus("Lautstärke nicht lesbar.", true));
-loadPresets().catch(() => setPresetMessage("Presets nicht geladen."));
-loadPage().catch(() => setStatus("Pegel nicht lesbar.", true));
+(async () => {
+  try{ await loadSettings(); }catch(error){}
+  loadVolume().catch(() => setStatus("Lautstärke nicht lesbar.", true));
+  loadPresets().catch(() => setPresetMessage("Presets nicht geladen."));
+  loadPage().catch(() => setStatus("Pegel nicht lesbar.", true));
+})();
 </script>
 </body>
 </html>
