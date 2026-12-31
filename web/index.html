@@ -423,6 +423,8 @@ async function applyPreset(name){
     return;
   }
   showValues(presets[name]);
+  document.getElementById("presetName").value = name;
+  document.getElementById("presetList").value = name;
   lastSent = null;
   sendAll();
   setPresetMessage("Preset „" + name + "“ geladen.");
@@ -534,6 +536,9 @@ document.getElementById("btnDeletePreset").addEventListener("click", async () =>
   if(!response.ok){ setPresetMessage("Preset nicht gelöscht."); return; }
   delete presets[name];
   refreshPresetList();
+  if(document.getElementById("presetName").value.trim() === name){
+    document.getElementById("presetName").value = "";
+  }
   setPresetMessage("Preset „" + name + "“ gelöscht.");
 });
 
