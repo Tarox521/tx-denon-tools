@@ -43,10 +43,13 @@ html,body{height:100%;margin:0;background:radial-gradient(1200px 500px at 50% -1
 .decoder-grid{display:grid;grid-template-columns:minmax(280px,360px) 1fr;gap:14px}
 .room{position:relative;min-height:340px;border-radius:16px;background:radial-gradient(circle at 50% 42%,rgba(232,160,74,.08),transparent 42%),linear-gradient(180deg,#17171a,#0d0d0f);border:1px solid var(--line);padding:18px 12px 14px}
 .room-label{position:absolute;left:12px;top:10px;font-size:11px;letter-spacing:.1em;text-transform:uppercase;color:var(--muted)}
-.spk-row{display:flex;justify-content:center;gap:10px;margin:10px 0}
-.spk-row.front{margin-top:28px}
+.spk-row{--spk-gap:10px;display:flex;justify-content:center;align-items:center;gap:var(--spk-gap);margin:10px 0}
+.spk-row.front{margin-top:18px}
 .spk-row.surround{justify-content:space-between;padding:0 18px}
 .spk-row.back{padding:0 48px}
+.spk-gap{flex:0 0 auto;align-self:stretch}
+.spk-gap-sub{width:var(--spk-gap);flex-basis:var(--spk-gap)}
+.spk-gap-speaker{width:64px;flex-basis:64px}
 .spk{width:64px;height:64px;border-radius:16px;border:1px solid var(--line);background:#1a1a1d;color:var(--text);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;box-shadow:inset 0 0 0 1px rgba(255,255,255,.03)}
 .spk b{font-size:14px;letter-spacing:.04em}
 .spk span{font-size:10px;color:var(--muted)}
@@ -76,6 +79,22 @@ html,body{height:100%;margin:0;background:radial-gradient(1200px 500px at 50% -1
 .settings-note{min-height:18px;margin-top:10px;font-size:13px;color:var(--muted)}
 .settings label.settings-toggle{display:flex;align-items:center;gap:10px;margin:18px 0 0;color:var(--text);font-size:15px;cursor:pointer}
 .settings-toggle input{width:18px;height:18px;accent-color:var(--accent)}
+.distances{margin-top:14px;min-height:470px;padding:16px;border-radius:12px;background:rgba(0,0,0,.22);border:1px solid var(--line)}
+.distances-head{margin-bottom:14px}
+.distances-kicker{font-size:11px;letter-spacing:.12em;text-transform:uppercase;color:var(--muted)}
+.distances-title{font-size:26px;color:var(--accent-2);margin-top:4px}
+.distances-sub{color:var(--muted);font-size:13px;margin-top:4px}
+.distance-room{min-height:420px;padding:28px 18px 20px}
+.distance-room .spk-row{margin:14px 0}
+.distance-room .spk-row.front{margin-top:22px}
+.distance-room .spk-row.back{padding:0}
+.distance-room .spk-gap-speaker{width:108px;flex-basis:108px}
+.dist-spk{width:108px;min-height:92px;padding:10px 8px 8px;border-radius:16px;border:1px solid var(--line);background:#1a1a1d;color:var(--text);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;box-shadow:inset 0 0 0 1px rgba(255,255,255,.03)}
+.dist-spk b{font-size:14px;letter-spacing:.04em}
+.distance-field{display:flex;align-items:center;gap:6px;width:100%}
+.distance-field input{flex:1;min-width:0;height:34px;padding:0 8px;border-radius:8px;border:1px solid var(--line);background:#0d0d0f;color:var(--accent-2);font-size:15px;font-weight:650;font-variant-numeric:tabular-nums;text-align:center}
+.distance-field input:focus{outline:none;border-color:rgba(232,160,74,.7);box-shadow:0 0 0 3px rgba(232,160,74,.16)}
+.distance-unit{color:var(--muted);font-size:12px;min-width:1.1em}
 .mode.active{color:#1a1208;background:linear-gradient(180deg,var(--accent-2),var(--accent));border-color:transparent}
 .presets{margin-top:14px;padding:12px;border-radius:12px;background:rgba(0,0,0,.22);border:1px solid var(--line);min-height:148px}
 .preset-row{display:flex;gap:8px;align-items:center;margin-bottom:8px}
@@ -124,6 +143,13 @@ html,body{height:100%;margin:0;background:radial-gradient(1200px 500px at 50% -1
   .decoder-grid,.info-cards{grid-template-columns:1fr}
   .decoder-head{flex-direction:column;align-items:flex-start}
   .spk{width:54px;height:54px}
+  .spk-gap-speaker{width:54px;flex-basis:54px}
+  .distances{padding:12px;min-height:0}
+  .distances-title{font-size:22px}
+  .distance-room{min-height:0;padding:24px 8px 14px}
+  .dist-spk{width:92px;min-height:84px;padding:8px 6px 6px}
+  .distance-room .spk-gap-speaker{width:92px;flex-basis:92px}
+  .distance-field input{height:32px;font-size:14px}
   .deck{min-height:0;gap:2px;padding:8px 0 0}
   .band.master-band{margin-right:4px}
   .band .label{height:28px;font-size:10px}
@@ -169,6 +195,16 @@ html,body{height:100%;margin:0;background:radial-gradient(1200px 500px at 50% -1
     <button id="btnLock" class="lock" type="button" aria-pressed="false">L/R lock</button>
   </div>
   <div id="deck" class="deck"></div>
+  <section id="distances" class="distances hidden">
+    <div class="distances-head">
+      <div class="distances-kicker" data-i18n="speakers">Lautsprecher</div>
+      <div class="distances-title" data-i18n="distances">Abstände</div>
+      <div class="distances-sub" data-i18n="distanceHint">Abstand in Metern, Schritt 0,01 m</div>
+    </div>
+    <div class="room distance-room" id="distanceGrid">
+      <div class="room-label" data-i18n="speakers">Lautsprecher</div>
+    </div>
+  </section>
   <section id="decoder" class="decoder hidden">
     <div class="decoder-head">
       <div>
@@ -223,6 +259,7 @@ const I18N = {
     volume: "Lautstärke",
     levels: "Pegel",
     distances: "Abstände",
+    distanceHint: "Abstand in Metern, Schritt 0,01 m",
     presetName: "Preset-Name",
     save: "Speichern",
     choosePreset: "Preset wählen",
@@ -327,6 +364,7 @@ const I18N = {
     volume: "Volume",
     levels: "Levels",
     distances: "Distances",
+    distanceHint: "Distance in meters, step 0.01 m",
     presetName: "Preset name",
     save: "Save",
     choosePreset: "Choose preset",
@@ -477,8 +515,10 @@ if(location.protocol === "file:"){
     if(target === "/distances" && method === "POST") return respond({ok:true});
     if(target.startsWith("/distances")) return respond({
       channels:[
+        {id:"14",name:"FHL",value:3.1},{id:"15",name:"FHR",value:3.1},
         {id:"9",name:"SBL",value:4},{id:"7",name:"SL",value:2},{id:"0",name:"FL",value:3},
-        {id:"2",name:"C",value:2.8},{id:"1",name:"FR",value:3},{id:"8",name:"SR",value:2},{id:"10",name:"SBR",value:4}
+        {id:"2",name:"C",value:2.8},{id:"1",name:"FR",value:3},{id:"8",name:"SR",value:2},{id:"10",name:"SBR",value:4},
+        {id:"3",name:"SW",value:3.2}
       ], min:0, max:18, step:0.01, unit:"m", decimals:2
     });
     if(target.startsWith("/settings")){
@@ -563,6 +603,7 @@ let volumeSendInFlight = false;
 let masterPointer = false;
 let receiverRetryTimer = null;
 let receiverRetryBusy = false;
+let distanceEditKey = null;
 const RECEIVER_RETRY_MS = 4000;
 const LEVEL_PAIRS = {"0":"2","2":"0","7":"5","5":"7","8":"4","4":"8"};
 const LEVEL_CHANNELS = [
@@ -571,8 +612,18 @@ const LEVEL_CHANNELS = [
 ];
 const DISTANCE_CHANNELS = [
   {key:"9", label:"SBL"},{key:"7", label:"SL"},{key:"0", label:"FL"},
-  {key:"2", label:"C"},{key:"1", label:"FR"},{key:"8", label:"SR"},{key:"10", label:"SBR"}
+  {key:"2", label:"C"},{key:"1", label:"FR"},{key:"8", label:"SR"},{key:"10", label:"SBR"},
+  {key:"3", label:"SW"}
 ];
+const DISTANCE_ROWS = {
+  FHL:"height", FHR:"height", TFL:"height", TFR:"height", TML:"height", TMR:"height",
+  FDL:"height", FDR:"height", SDL:"height", SDR:"height", SHL:"height", SHR:"height",
+  RHL:"height", RHR:"height", BDL:"height", BDR:"height", CH:"height", TS:"height",
+  FL:"front", C:"front", FR:"front", FWL:"front", FWR:"front",
+  SL:"surround", SR:"surround",
+  SBL:"back", SBR:"back", SB:"back",
+  SW:"sub", SW2:"sub", SW3:"sub", SW4:"sub"
+};
 const DECODER_SPEAKERS = [
   ["FHL","height"],["FHR","height"],["TFL","height"],["TFR","height"],["TML","height"],["TMR","height"],
   ["FL","front"],["C","front"],["FR","front"],["SL","surround"],["SR","surround"],
@@ -676,7 +727,161 @@ function buildMasterFader(){
   cap.style.top = topPct(Number(masterVolume), MASTER_RANGE) + "%";
   return band;
 }
+function distanceGrid(){
+  return document.getElementById("distanceGrid");
+}
+function speakerRowName(label){
+  return DISTANCE_ROWS[label] || "other";
+}
+const HEIGHT_SPEAKER_ORDER = ["FHL","FHR","TFL","TFR","TML","TMR","FDL","FDR","SDL","SDR","SHL","SHR","RHL","RHR","BDL","BDR","CH","TS"];
+function sortSpeakersByLabel(speakers, order){
+  const rank = Object.fromEntries(order.map((label, index) => [label, index]));
+  return speakers.slice().sort((left, right) => (rank[speakerLabel(left)] ?? 99) - (rank[speakerLabel(right)] ?? 99));
+}
+function heightSpeakersForRoom(speakers){
+  const heights = speakers.filter(speaker => speaker.row === "height");
+  const present = heights.filter(speaker => speaker.configured || speaker.active);
+  const chosen = present.length ? present : heights.filter(speaker => speaker.id === "FHL" || speaker.id === "FHR");
+  return sortSpeakersByLabel(chosen, HEIGHT_SPEAKER_ORDER);
+}
+function speakerLabel(speaker){
+  return speaker.label || speaker.id || "";
+}
+function appendSpeakerGap(row, extraClass){
+  const gap = document.createElement("div");
+  gap.className = "spk-gap" + (extraClass ? " " + extraClass : "");
+  gap.setAttribute("aria-hidden", "true");
+  row.append(gap);
+}
+function fillHeightSubRow(row, heights, subs, makeSpeaker){
+  heights.forEach(speaker => row.append(makeSpeaker(speaker)));
+  if(!subs.length) return;
+  if(heights.length) appendSpeakerGap(row, "spk-gap-sub");
+  subs.forEach(speaker => row.append(makeSpeaker(speaker)));
+}
+function fillBackRow(row, speakers, makeSpeaker){
+  const left = speakers.find(speaker => speakerLabel(speaker) === "SBL");
+  const right = speakers.find(speaker => speakerLabel(speaker) === "SBR");
+  if(left && right && speakers.length === 2){
+    row.append(makeSpeaker(left));
+    appendSpeakerGap(row, "spk-gap-speaker");
+    row.append(makeSpeaker(right));
+    return;
+  }
+  speakers.forEach(speaker => row.append(makeSpeaker(speaker)));
+}
+function formatDistance(value){
+  return Number(value).toFixed(decimals);
+}
+function parseDistance(text){
+  const normalized = String(text).trim().replace(",", ".");
+  if(!normalized || normalized === "." || normalized === "-" || normalized === "-.") return null;
+  const number = Number(normalized);
+  return Number.isFinite(number) ? number : null;
+}
+function roundDistance(value){
+  const stepped = Math.round(Number(value) / step) * step;
+  return Math.min(range.max, Math.max(range.min, Number(stepped.toFixed(Math.max(decimals, 4)))));
+}
+function paintDistanceField(key, value){
+  const input = distanceGrid().querySelector(`input[data-band="${key}"]`);
+  if(input && document.activeElement !== input) input.value = formatDistance(value);
+}
+function bindDistanceInput(input, item){
+  input.addEventListener("focus", () => {
+    distanceEditKey = item.key;
+    input.select();
+  });
+  input.addEventListener("input", () => {
+    const parsed = parseDistance(input.value);
+    if(parsed === null) return;
+    currentValues[item.key] = roundDistance(parsed);
+    clearTimeout(sendTimer);
+    sendTimer = setTimeout(() => {
+      sendTimer = null;
+      sendAll();
+    }, 160);
+  });
+  input.addEventListener("change", () => commitDistanceField(input, item.key));
+  input.addEventListener("blur", () => {
+    commitDistanceField(input, item.key);
+    if(distanceEditKey === item.key) distanceEditKey = null;
+  });
+  input.addEventListener("keydown", event => {
+    if(event.key === "Enter"){
+      event.preventDefault();
+      input.blur();
+    }
+  });
+}
+function makeDistanceSpeaker(item){
+  const card = document.createElement("div");
+  const row = speakerRowName(item.label);
+  card.className = "dist-spk" + (row === "sub" ? " sub" : "");
+  const label = document.createElement("b");
+  label.textContent = item.label;
+  const field = document.createElement("div");
+  field.className = "distance-field";
+  const input = document.createElement("input");
+  input.type = "text";
+  input.inputMode = "decimal";
+  input.autocomplete = "off";
+  input.spellcheck = false;
+  input.id = "distance-" + item.key;
+  input.dataset.band = item.key;
+  input.setAttribute("aria-label", item.label + " m");
+  input.value = formatDistance(currentValues[item.key] ?? 0);
+  const unit = document.createElement("span");
+  unit.className = "distance-unit";
+  unit.textContent = valueUnit || "m";
+  field.append(input, unit);
+  card.append(label, field);
+  bindDistanceInput(input, item);
+  return card;
+}
+function buildDistanceFields(){
+  const room = distanceGrid();
+  room.querySelectorAll(".spk-row").forEach(node => node.remove());
+  const grouped = {height:[], front:[], surround:[], back:[], sub:[], other:[]};
+  items.forEach(item => {
+    grouped[speakerRowName(item.label)].push(item);
+  });
+  grouped.height = sortSpeakersByLabel(grouped.height, HEIGHT_SPEAKER_ORDER);
+  grouped.front = sortSpeakersByLabel(grouped.front, ["FL","C","FR","FWL","FWR"]);
+  grouped.surround = sortSpeakersByLabel(grouped.surround, ["SL","SR"]);
+  grouped.back = sortSpeakersByLabel(grouped.back, ["SBL","SB","SBR"]);
+  grouped.sub = sortSpeakersByLabel(grouped.sub, ["SW","SW2","SW3","SW4"]);
+  const rows = [
+    ["height", grouped.height, grouped.sub],
+    ["front", grouped.front, []],
+    ["surround", grouped.surround, []],
+    ["back", grouped.back, []],
+    ["other", grouped.other, []]
+  ];
+  rows.forEach(([name, speakers, subs]) => {
+    if(!speakers.length && !subs.length) return;
+    const row = document.createElement("div");
+    row.className = "spk-row " + name;
+    if(name === "height") fillHeightSubRow(row, speakers, subs, makeDistanceSpeaker);
+    else if(name === "back") fillBackRow(row, speakers, makeDistanceSpeaker);
+    else speakers.forEach(item => row.append(makeDistanceSpeaker(item)));
+    room.append(row);
+  });
+}
+function commitDistanceField(input, key){
+  const parsed = parseDistance(input.value);
+  const next = parsed === null ? (currentValues[key] ?? 0) : roundDistance(parsed);
+  currentValues[key] = next;
+  input.value = formatDistance(next);
+  clearTimeout(sendTimer);
+  sendTimer = null;
+  sendAll();
+}
 function buildDeck(){
+  if(page === "distances"){
+    buildDistanceFields();
+    return;
+  }
   deck.innerHTML = "";
   if(masterAsFader) deck.append(buildMasterFader());
   items.forEach(item => {
@@ -754,6 +959,10 @@ function showValues(values, skipKey){
   });
   items.forEach(item => {
     if(skipKey && (item.key === skipKey || item.key === skipPair)) return;
+    if(page === "distances"){
+      paintDistanceField(item.key, currentValues[item.key]);
+      return;
+    }
     const slider = deck.querySelector(`input[data-band="${item.key}"]`);
     if(slider) paintSlider(slider, currentValues[item.key]);
   });
@@ -928,9 +1137,9 @@ async function loadPage(options){
     });
   }else if(page === "distances"){
     nextRange = {min:data.min ?? 0, max:data.max ?? 18};
-    nextStep = data.step ?? 0.01;
-    nextDecimals = data.decimals ?? 2;
-    nextUnit = data.unit || "m";
+    nextStep = 0.01;
+    nextDecimals = 2;
+    nextUnit = "m";
     nextItems = (data.channels || []).map(channel => ({key:String(channel.id), label:channel.name}));
     nextValues = {};
     nextItems.forEach(item => {
@@ -949,14 +1158,15 @@ async function loadPage(options){
     });
   }
   const rebuild = !recover || range.min !== nextRange.min || range.max !== nextRange.max || step !== nextStep || decimals !== nextDecimals || valueUnit !== nextUnit || !pageItemsMatch(nextItems);
-  if(recover && rebuild && dragKey) return;
+  const heldKey = dragKey || distanceEditKey;
+  if(recover && rebuild && heldKey) return;
   range = nextRange;
   step = nextStep;
   decimals = nextDecimals;
   valueUnit = nextUnit;
   items = nextItems;
-  if(recover && dragKey && !rebuild){
-    const held = dragKey;
+  if(recover && heldKey && !rebuild){
+    const held = heldKey;
     const heldPair = pairedKey(held);
     const heldValue = currentValues[held];
     const heldPairValue = heldPair ? currentValues[heldPair] : undefined;
@@ -1101,7 +1311,8 @@ document.getElementById("modeSettings").addEventListener("click", () => switchPa
 function showChrome(mode){
   const overlay = mode === "settings" || mode === "decoder";
   document.querySelector(".presets").classList.toggle("hidden", overlay || mode === "distances");
-  document.getElementById("deck").classList.toggle("hidden", overlay);
+  document.getElementById("deck").classList.toggle("hidden", overlay || mode === "distances");
+  document.getElementById("distances").classList.toggle("hidden", mode !== "distances");
   document.getElementById("settings").classList.toggle("hidden", mode !== "settings");
   document.getElementById("decoder").classList.toggle("hidden", mode !== "decoder");
   syncDeckTools();
@@ -1137,39 +1348,36 @@ function renderDecoder(data){
   const room = document.getElementById("speakerRoom");
   room.querySelectorAll(".spk-row").forEach(node => node.remove());
   const rows = [
-    ["height", (() => {
-      const heights = data.speakers.filter(speaker => speaker.row === "height");
-      const present = heights.filter(speaker => speaker.configured || speaker.active);
-      return present.length ? present : heights.filter(speaker => speaker.id === "FHL" || speaker.id === "FHR");
-    })()],
-    ["front", data.speakers.filter(speaker => speaker.row === "front")],
-    ["surround", data.speakers.filter(speaker => speaker.row === "surround")],
-    ["back", data.speakers.filter(speaker => speaker.row === "back")],
-    ["sub", data.speakers.filter(speaker => speaker.row === "sub")]
+    ["height", heightSpeakersForRoom(data.speakers), data.speakers.filter(speaker => speaker.row === "sub")],
+    ["front", data.speakers.filter(speaker => speaker.row === "front"), []],
+    ["surround", data.speakers.filter(speaker => speaker.row === "surround"), []],
+    ["back", data.speakers.filter(speaker => speaker.row === "back"), []]
   ];
-  rows.forEach(([name, speakers]) => {
-    if(!speakers.length) return;
+  function makeDecoderSpeaker(speaker){
+    const box = document.createElement("div");
+    box.className = "spk " + (!speaker.configured ? "missing" : speaker.active ? "active" : "idle") + (speaker.row === "sub" ? " sub" : "");
+    const label = document.createElement("b");
+    label.textContent = speaker.label;
+    const meta = document.createElement("span");
+    if(!speaker.configured) meta.textContent = t("missing");
+    else if(typeof speaker.level === "number") meta.textContent = speaker.level.toFixed(1) + " dB";
+    else meta.textContent = speaker.active ? t("active") : t("idle");
+    box.append(label, meta);
+    box.title = [
+      speaker.label,
+      speaker.configured ? t("inSetup") : t("notInSetup"),
+      speaker.active ? t("outputActive") : t("noOutput"),
+      speaker.size ? t("size") + " " + speaker.size : "",
+      typeof speaker.distance === "number" ? speaker.distance.toFixed(2) + " m" : ""
+    ].filter(Boolean).join(" · ");
+    return box;
+  }
+  rows.forEach(([name, speakers, subs]) => {
+    if(!speakers.length && !subs.length) return;
     const row = document.createElement("div");
     row.className = "spk-row " + name;
-    speakers.forEach(speaker => {
-      const box = document.createElement("div");
-      box.className = "spk " + (!speaker.configured ? "missing" : speaker.active ? "active" : "idle");
-      const label = document.createElement("b");
-      label.textContent = speaker.label;
-      const meta = document.createElement("span");
-      if(!speaker.configured) meta.textContent = t("missing");
-      else if(typeof speaker.level === "number") meta.textContent = speaker.level.toFixed(1) + " dB";
-      else meta.textContent = speaker.active ? t("active") : t("idle");
-      box.append(label, meta);
-      box.title = [
-        speaker.label,
-        speaker.configured ? t("inSetup") : t("notInSetup"),
-        speaker.active ? t("outputActive") : t("noOutput"),
-        speaker.size ? t("size") + " " + speaker.size : "",
-        typeof speaker.distance === "number" ? speaker.distance.toFixed(2) + " m" : ""
-      ].filter(Boolean).join(" · ");
-      row.append(box);
-    });
+    if(name === "height") fillHeightSubRow(row, speakers, subs, makeDecoderSpeaker);
+    else speakers.forEach(speaker => row.append(makeDecoderSpeaker(speaker)));
     room.append(row);
   });
   if(data.pending){
@@ -1295,7 +1503,7 @@ async function loadSettings(){
   document.getElementById("masterAsFader").checked = masterAsFader;
   applyLanguage(data.language || "de");
   document.getElementById("settingsNote").textContent = "";
-  if(previousMaster !== masterAsFader && page !== "settings" && page !== "decoder") buildDeck();
+  if(previousMaster !== masterAsFader && page !== "settings" && page !== "decoder" && page !== "distances") buildDeck();
 }
 async function switchPage(next){
   if(next === page) return;
